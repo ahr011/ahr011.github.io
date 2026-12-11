@@ -87,6 +87,11 @@
   .tabs button{background:var(--panel);border:1px solid var(--line);color:var(--dim);
     border-radius:999px;padding:9px 15px;min-height:40px;font-size:14px;font-weight:600}
   .tabs button.on{background:var(--amber);border-color:var(--amber);color:#241703}
+  .tabs button.sale-tab{border-color:#7f1d1d;color:#ff9c8a}
+  .tabs button.sale-tab.on{background:#b91c1c;border-color:#b91c1c;color:#fff}
+  .tabs .tab-count{display:inline-block;min-width:20px;padding:1px 6px;margin-left:5px;border-radius:999px;
+    background:#b91c1c;color:#fff;font-size:12px;font-weight:800;text-align:center;vertical-align:1px}
+  .tabs button.sale-tab.on .tab-count{background:#fff;color:#b91c1c}
   .search{margin-top:10px;display:flex;gap:8px;align-items:center}
   .search input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:10px;
     color:var(--text);padding:11px 14px;min-height:44px;font-size:15px;min-width:0}
@@ -313,6 +318,7 @@ var SELLER_EMAIL = "ahr1011@gmail.com";
 var BANK = "토스뱅크 100006810198 안형록";
 var CATS = [
   {key:"all", label:"전체"},
+  {key:"timesale", label:"타임세일 모아보기"},
   {key:"special", label:"스페셜 10종"},
   {key:"season", label:"시즌 130종"},
   {key:"canon", label:"캐논 픽쳐스타일 13종"},
@@ -495,15 +501,32 @@ function renderBulk(){
 }
 
 /* ---------- 탭 / 그리드 ---------- */
+/* 타임세일 모아보기: 종료 시간이 있는 할인(타임세일)이 지금 진행 중인 상품만 모은다.
+   종료 시간이 없는 개별 할인은 제외한다. 일괄 구매자 전용 상품은 따로 살 수 없어 제외한다. */
+function isTimeSaleProduct(p, now){
+  if(p.cat==="bundle") return false;
+  var s = saleState(p, now);
+  return !!(s && s.timed);
+}
+function timeSaleProducts(){
+  var now = Date.now();
+  return PRODUCTS.filter(function(p){ return isTimeSaleProduct(p, now); })
+    .sort(function(a,b){ return a.saleEndsAt - b.saleEndsAt; });
+}
 function renderTabs(){
+  var saleN = timeSaleProducts().length;
   document.getElementById("tabs").innerHTML = CATS.map(function(c){
-    return '<button type="button" role="tab" data-cat="'+c.key+'" class="'+(activeCat===c.key?"on":"")+'">'+esc(c.label)+'</button>';
+    var cls = (activeCat===c.key?"on":"")+(c.key==="timesale"?" sale-tab":"");
+    var count = c.key==="timesale"
+      ? ' <span class="tab-count" aria-label="진행 중인 타임세일 '+saleN+'종">'+saleN+'</span>' : "";
+    return '<button type="button" role="tab" aria-selected="'+(activeCat===c.key)+'" data-cat="'+c.key+'" class="'+cls.trim()+'">'+esc(c.label)+count+'</button>';
   }).join("");
 }
 function visible(){
   var q = query.trim().toLowerCase();
-  return PRODUCTS.filter(function(p){
-    if(activeCat!=="all" && p.cat!==activeCat) return false;
+  var list = activeCat==="timesale" ? timeSaleProducts() : PRODUCTS;
+  return list.filter(function(p){
+    if(activeCat!=="all" && activeCat!=="timesale" && p.cat!==activeCat) return false;
     if(q && p.name.toLowerCase().indexOf(q)<0) return false;
     return true;
   });
@@ -512,7 +535,10 @@ function renderGrid(){
   var list = visible();
   document.getElementById("count").textContent = list.length+"종";
   if(!list.length){
-    document.getElementById("grid").innerHTML = '<div class="empty">검색 결과가 없어요.</div>';
+    document.getElementById("grid").innerHTML =
+      (activeCat==="timesale" && !timeSaleProducts().length)
+        ? '<div class="empty">진행 중인 타임세일이 없습니다</div>'
+        : '<div class="empty">검색 결과가 없어요.</div>';
     return;
   }
   document.getElementById("grid").innerHTML = list.map(function(p){
