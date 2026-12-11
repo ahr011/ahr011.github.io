@@ -263,7 +263,7 @@
 
   <section class="setdeal" aria-label="세트 할인">
     <div class="setdeal-main">
-      <span class="setdeal-tag">세트 30% 할인</span>
+      <span class="setdeal-tag" id="setTag">세트 30% 할인</span>
       <h2>스페셜 프리셋 올인+20세트</h2>
       <p>스페셜 프리셋 <b>10종</b>과 인기 시즌 프리셋 <b>20종</b>, 총 <b>30종</b>을 한 번에 담아요.
         포함된 프리셋의 fix도 무료로 함께 제공돼요.</p>
@@ -409,7 +409,8 @@ function priceHtml(p){
   if(!s) return '<span class="price">'+won(p.price)+'</span>';
   return '<span class="price sale"><s>'+won(p.price)+'</s><b>'+won(s.price)+'</b></span>';
 }
-/* covered=true면 세트·일괄구매 묶음 구성품이라 할인코드를 빼고 표시한다 */
+/* covered=true면 세트·일괄구매 묶음 구성품이라 개별 할인만 표시한다
+   (묶음·코드 할인은 합계에서 반영) */
 function itemPriceHtml(p, covered){
   var s = covered ? saleState(p) : effDiscount(p);
   if(!s) return won(p.price);
@@ -458,10 +459,11 @@ function badgesHtml(p){
   return b;
 }
 /* ---------- 할인코드 ----------
-   shop-data.json의 codes 목록으로 검증한다. 코드는 개별 상품 가격에만
-   적용되고, 개별 할인·타임세일과 중복 적용되지 않는다(더 큰 할인 하나만).
-   세트·일괄구매 묶음 가격에는 적용되지 않는다. 적용한 코드는 브라우저
-   저장소에 보관해 새로고침해도 유지되며, 종료일시가 지나면 자동 해제된다. */
+   shop-data.json의 codes 목록으로 검증한다. 코드는 개별 상품 가격과
+   세트·일괄구매 묶음 가격 모두에 적용되며, 기존 할인(개별 할인·타임세일·
+   세트/일괄 할인)과 중복 적용되지 않는다(더 큰 할인 하나만).
+   적용한 코드는 브라우저 저장소에 보관해 새로고침해도 유지되며,
+   종료일시가 지나면 자동 해제된다. */
 var CODE_STORAGE_KEY = "sunfilm-discount-code-v1";
 var discountCodes = [];        /* shop-data.json에서 읽은 코드 목록 */
 var codesLoaded = false;
@@ -505,6 +507,12 @@ function codeDiscount(p){
   var price = Math.round(p.price * (100 - appliedCode.percent) / 100);
   if(price >= p.price) return null;
   return {price:price, off:p.price - price, rate:appliedCode.percent, source:"code"};
+}
+/* 묶음(세트·일괄구매) 정상가 합계에 코드 할인율을 적용한 할인액 */
+function codeAmountFor(sub){
+  if(!appliedCode || !(sub > 0)) return 0;
+  var off = sub - Math.round(sub * (100 - appliedCode.percent) / 100);
+  return off > 0 ? off : 0;
 }
 /* 개별 할인·타임세일과 코드 할인 중 더 큰 할인 하나만 적용한다 */
 function effDiscount(p){
@@ -619,11 +627,11 @@ function renderCodeBox(){
     box.className = "codebox applied";
     box.innerHTML =
       '<div class="code-applied"><span class="code-check" aria-hidden="true">✓</span>'+
-      '<span>할인코드 적용됨: <b>'+esc(appliedCode.code)+'</b> (추가 '+
+      '<span>할인코드 적용됨: <b>'+esc(appliedCode.code)+'</b> ('+
         rateLabel(appliedCode.percent)+'% 할인)</span></div>'+
       '<button type="button" class="code-remove" id="codeRemove">해제</button>'+
-      '<p class="code-note">개별 상품 가격에 적용돼요. 세트·일괄구매 묶음 가격에는 '+
-      '적용되지 않고, 개별 할인·타임세일과는 중복 적용 없이 더 큰 할인만 적용돼요.</p>';
+      '<p class="code-note">개별 상품과 세트·일괄구매 묶음 가격 모두에 적용돼요. '+
+      '기존 할인(개별 할인·타임세일·세트/일괄 할인)과는 중복 적용 없이 더 큰 할인 하나만 적용돼요.</p>';
   } else {
     box.className = "codebox";
     box.innerHTML =
@@ -655,7 +663,7 @@ function initCodeBox(){
       renderCodeBox();
       renderAll();
       refreshDetailIfOpen();
-      toast("할인코드가 적용됐어요 · 추가 "+rateLabel(found.percent)+"% 할인");
+      toast("할인코드가 적용됐어요 · "+rateLabel(found.percent)+"% 할인");
     });
   });
   box.addEventListener("click", function(e){
@@ -705,7 +713,7 @@ function cartIds(){ return Object.keys(cart).map(Number); }
 function countIn(cat){ return idsIn(cat).filter(function(id){return cart[id];}).length; }
 function allIn(cat){ var a=idsIn(cat); return a.length>0 && a.every(function(id){return cart[id];}); }
 
-/* 세트·일괄구매 묶음으로 담긴 상품인지 (묶음 가격에는 코드 미적용) */
+/* 세트·일괄구매 묶음으로 담긴 상품인지 (묶음 단위로 할인 비교) */
 function groupCoverage(){
   var setN = SET_IDS.filter(function(id){ return cart[id]; }).length;
   return {bundleAll:allIn("special") && allIn("season"),
@@ -723,7 +731,7 @@ function isGroupCovered(p, cov){
 }
 function totals(){
   var cov = groupCoverage();
-  var sub=0, presetSub=0, specialSub=0, canonSub=0, nikonSub=0;
+  var sub=0, presetSub=0, setSub=0, specialSub=0, canonSub=0, nikonSub=0;
   var dItem=0, itemN=0, dCode=0, codeN=0;
   var ind={special:0,season:0,canon:0,nikon:0,set:0,preset:0};
   cartIds().forEach(function(id){ var p=byId[id]; sub+=p.price;
@@ -731,13 +739,15 @@ function totals(){
     if(p.cat==="special") specialSub+=p.price;
     if(p.cat==="canon") canonSub+=p.price;
     if(p.cat==="nikon") nikonSub+=p.price;
+    if(SET_IDS.indexOf(p.id)>=0) setSub+=p.price;
     var sale=saleState(p);
     if(sale){
       if(ind[p.cat]!==undefined) ind[p.cat]+=sale.off;
       if(SET_IDS.indexOf(p.id)>=0) ind.set+=sale.off;
       if(p.cat==="special"||p.cat==="season") ind.preset+=sale.off; }
-    /* 할인코드는 개별 상품에만, 기존 할인과 중복 없이 더 큰 쪽만.
-       세트·일괄구매 묶음으로 담긴 상품에는 코드가 적용되지 않는다. */
+    /* 개별 상품은 개별 할인·코드 중 더 큰 쪽만. 세트·일괄구매 묶음으로
+       담긴 상품은 아래에서 묶음 할인·코드 할인·개별 할인 합계 중
+       가장 큰 하나만 적용한다. */
     if(isGroupCovered(p, cov)){
       if(sale){ dItem+=sale.off; itemN++; }
     } else {
@@ -749,20 +759,51 @@ function totals(){
     } });
   var bundleAll = cov.bundleAll, setAll = cov.setAll, setN = cov.setN;
   var specialAll = cov.specialAll;
-  /* 일괄 할인은 개별 할인 위에 겹쳐 적용하지 않고, 일괄 할인액에 모자란 만큼만
-     추가로 할인한다. 그래서 개별 할인이 있어도 세트 280,000원·전체 600,000원·
-     스페셜 160,000원·캐논 104,000원·니콘 88,000원보다 비싸지지 않고,
-     개별 할인 합계가 더 크면 그만큼 더 싸진다. */
-  var dPreset  = bundleAll ? Math.max(0, Math.round(presetSub*0.6) - ind.preset) : 0;
-  var dSet     = (!bundleAll && setAll) ? Math.max(0, SET_DISCOUNT - ind.set) : 0;
-  var dSpecial = (!bundleAll && !setAll && specialAll)
-               ? Math.max(0, Math.round(specialSub*0.2) - ind.special) : 0;
-  var dCanon   = cov.canonAll ? Math.max(0, Math.round(canonSub*0.2) - ind.canon) : 0;
-  var dNikon   = cov.nikonAll ? Math.max(0, Math.round(nikonSub*0.2) - ind.nikon) : 0;
+  /* 세트·일괄구매 묶음도 할인코드가 적용된다. 묶음 할인액·코드 할인액·
+     구성품 개별 할인 합계 중 가장 큰 하나만 적용하고 중복하지 않는다.
+     예: 세트 30% 할인에 코드 10%면 세트 가격 280,000원 그대로,
+     코드 50%면 정상가 400,000원의 50%인 200,000원이 된다.
+     개별 할인 합계(dItem에 이미 포함)를 넘는 만큼만 추가 할인으로 잡고,
+     코드가 이기면 그 추가분을 할인코드 할인(dCode)으로 표시한다. */
+  var codeItemN = codeN;
+  var codeGroups = [];
+  function groupExtra(subTotal, bundleAmt, indAmt, label, n){
+    var codeAmt = codeAmountFor(subTotal);
+    var codeWins = codeAmt > bundleAmt && codeAmt > indAmt;
+    if(codeWins){ codeGroups.push(label); codeN += n; }
+    return {extra: Math.max(0, Math.max(bundleAmt, codeAmt) - indAmt),
+            codeWins: codeWins};
+  }
+  var none = {extra:0, codeWins:false};
+  var gPreset  = bundleAll ? groupExtra(presetSub, Math.round(presetSub*0.6),
+                     ind.preset, "전체 140종 일괄구매", 140) : none;
+  var gSet     = (!bundleAll && setAll) ? groupExtra(setSub, SET_DISCOUNT,
+                     ind.set, "스페셜 올인+20세트 30종", SET_IDS.length) : none;
+  var gSpecial = (!bundleAll && !setAll && specialAll)
+               ? groupExtra(specialSub, Math.round(specialSub*0.2),
+                     ind.special, "스페셜 10종 일괄구매", 10) : none;
+  var gCanon   = cov.canonAll ? groupExtra(canonSub, Math.round(canonSub*0.2),
+                     ind.canon, "캐논 13종 일괄구매", 13) : none;
+  var gNikon   = cov.nikonAll ? groupExtra(nikonSub, Math.round(nikonSub*0.2),
+                     ind.nikon, "니콘 11종 일괄구매", 11) : none;
+  var dPreset  = gPreset.codeWins  ? 0 : gPreset.extra;
+  var dSet     = gSet.codeWins     ? 0 : gSet.extra;
+  var dSpecial = gSpecial.codeWins ? 0 : gSpecial.extra;
+  var dCanon   = gCanon.codeWins   ? 0 : gCanon.extra;
+  var dNikon   = gNikon.codeWins   ? 0 : gNikon.extra;
+  if(gPreset.codeWins)  dCode += gPreset.extra;
+  if(gSet.codeWins)     dCode += gSet.extra;
+  if(gSpecial.codeWins) dCode += gSpecial.extra;
+  if(gCanon.codeWins)   dCode += gCanon.extra;
+  if(gNikon.codeWins)   dCode += gNikon.extra;
   var disc = dItem+dCode+dPreset+dSet+dSpecial+dCanon+dNikon;
   return {sub:sub, disc:disc, total:sub-disc, bundleAll:bundleAll,
           setAll:setAll, setN:setN, specialAll:specialAll,
           dItem:dItem, itemN:itemN, dCode:dCode, codeN:codeN,
+          codeItemN:codeItemN, codeGroups:codeGroups,
+          codePreset:gPreset.codeWins, codeSet:gSet.codeWins,
+          codeSpecial:gSpecial.codeWins, codeCanon:gCanon.codeWins,
+          codeNikon:gNikon.codeWins,
           dPreset:dPreset, dSet:dSet, dSpecial:dSpecial,
           dCanon:dCanon, dNikon:dNikon, n:cartIds().length};
 }
@@ -783,11 +824,15 @@ function groupStandaloneTotal(ids, groupDiscount){
   var sub = 0, ind = 0;
   ids.forEach(function(id){ var p = byId[id]; sub += p.price;
     var sale = saleState(p); if(sale) ind += sale.off; });
-  return sub - Math.max(ind, groupDiscount);
+  /* 묶음 할인·코드 할인·개별 할인 합계 중 가장 큰 하나만 적용한 가격 */
+  return sub - Math.max(ind, groupDiscount, codeAmountFor(sub));
 }
 function renderSet(){
   var done = SET_IDS.every(function(id){return cart[id];});
   var total = groupStandaloneTotal(SET_IDS, SET_DISCOUNT);
+  var tag = document.getElementById("setTag");
+  if(tag) tag.textContent = (appliedCode && appliedCode.percent > 30)
+    ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인" : "세트 30% 할인";
   var priceEl = document.getElementById("setPriceNow");
   if(priceEl) priceEl.textContent = won(total);
   var btn = document.getElementById("addSet");
@@ -800,10 +845,15 @@ function renderBulk(){
     var done = ids.every(function(id){return cart[id];});
     var sub = 0;
     ids.forEach(function(id){ sub += byId[id].price; });
-    var price = won(groupStandaloneTotal(ids, Math.round(sub * (b.key==="preset" ? 0.6 : 0.2))));
+    var rate = b.key==="preset" ? 60 : 20;
+    var price = won(groupStandaloneTotal(ids, Math.round(sub * rate / 100)));
+    var desc = (appliedCode && appliedCode.percent > rate)
+      ? won(sub)+"에서 할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인"+
+        (b.key==="preset" ? " · 일괄 구매자 전용 10종(작업용 5종 모음 포함) 무료 포함" : "")
+      : b.d;
     return '<button type="button" data-bulk="'+b.key+'" class="'+(done?"done":"")+'">'+
       '<span class="t">'+esc(b.t)+'<span>'+(done?"담김 ✓":price)+'</span></span>'+
-      '<span class="d">'+esc(b.d)+'</span></button>';
+      '<span class="d">'+esc(desc)+'</span></button>';
   }).join("");
 }
 
@@ -915,18 +965,52 @@ function renderCartBar(){
 function hintText(){
   var t = totals(), hints = [];
   var presetN = countIn("special")+countIn("season");
+  function codeWinsOver(rate){ return !!(appliedCode && appliedCode.percent > rate); }
+  function codeLabel(){ return "할인코드 "+esc(appliedCode.code)+" "+rateLabel(appliedCode.percent)+"% 할인"; }
+  function standalone(ids, rate){
+    var sub = 0;
+    ids.forEach(function(id){ sub += byId[id].price; });
+    return won(groupStandaloneTotal(ids, Math.round(sub * rate / 100)));
+  }
   if(appliedCode && !t.dCode && t.n)
-    hints.push("할인코드 "+esc(appliedCode.code)+"가 적용 중이지만, 담긴 상품에는 세트·일괄구매 할인 또는 더 큰 개별 할인이 적용되어 코드 할인이 추가로 적용되지 않았어요.");
-  if(t.bundleAll) hints.push("전체 140종 일괄 구매 60% 할인이 적용됐고, 일괄 구매자 전용 프리셋 10종이 무료로 포함돼요.");
-  else if(presetN>0) hints.push("스페셜+시즌 140종 중 "+presetN+"종 담김 — 전부 담으면 일괄 구매 60% 할인(600,000원)과 전용 프리셋 10종 무료 포함이 적용돼요.");
-  if(t.setAll && !t.bundleAll) hints.push("스페셜 올인+20세트 30종 30% 할인이 적용됐고, 포함된 프리셋의 fix도 함께 제공돼요.");
-  else if(!t.bundleAll && t.setN>=20) hints.push("세트 구성 30종 중 "+t.setN+"종 담김 — 30종을 모두 담으면 세트 30% 할인(280,000원)이 적용돼요.");
-  if(t.specialAll && !t.setAll && !t.bundleAll) hints.push("스페셜 프리셋 10종 일괄 구매 20% 할인이 적용됐어요. (200,000원 → 160,000원)");
-  else if(!t.bundleAll && !t.setAll && countIn("special")>0) hints.push("스페셜 프리셋 10종 중 "+countIn("special")+"종 담김 — 전부 담으면 일괄 구매 20% 할인(160,000원)이 적용돼요.");
-  if(allIn("canon")) hints.push("캐논 픽쳐스타일 13종 일괄 구매 20% 할인이 적용됐어요.");
-  else if(countIn("canon")>0) hints.push("캐논 픽쳐스타일 13종 중 "+countIn("canon")+"종 담김 — 전부 담으면 20% 할인이 적용돼요.");
-  if(allIn("nikon")) hints.push("니콘 픽쳐컨트롤 11종 일괄 구매 20% 할인이 적용됐어요.");
-  else if(countIn("nikon")>0) hints.push("니콘 픽쳐컨트롤 11종 중 "+countIn("nikon")+"종 담김 — 전부 담으면 20% 할인이 적용돼요.");
+    hints.push("할인코드 "+esc(appliedCode.code)+"가 적용 중이지만, 담긴 상품에는 더 큰 세트·일괄구매 할인 또는 개별 할인이 적용되어 코드 할인이 추가로 적용되지 않았어요.");
+  if(t.bundleAll) hints.push(t.codePreset
+    ? "전체 140종 일괄 구매에 "+codeLabel()+"이 적용됐고, 일괄 구매자 전용 프리셋 10종이 무료로 포함돼요."
+    : "전체 140종 일괄 구매 60% 할인이 적용됐고, 일괄 구매자 전용 프리셋 10종이 무료로 포함돼요.");
+  else if(presetN>0){
+    var presetPrice = standalone(idsIn("special").concat(idsIn("season")), 60);
+    hints.push(codeWinsOver(60)
+      ? "스페셜+시즌 140종 중 "+presetN+"종 담김 — 전부 담으면 "+codeLabel()+"("+presetPrice+")과 전용 프리셋 10종 무료 포함이 적용돼요."
+      : "스페셜+시즌 140종 중 "+presetN+"종 담김 — 전부 담으면 일괄 구매 60% 할인("+presetPrice+")과 전용 프리셋 10종 무료 포함이 적용돼요.");
+  }
+  if(t.setAll && !t.bundleAll) hints.push(t.codeSet
+    ? "스페셜 올인+20세트 30종에 "+codeLabel()+"이 적용됐고, 포함된 프리셋의 fix도 함께 제공돼요."
+    : "스페셜 올인+20세트 30종 30% 할인이 적용됐고, 포함된 프리셋의 fix도 함께 제공돼요.");
+  else if(!t.bundleAll && t.setN>=20){
+    var setPrice = won(groupStandaloneTotal(SET_IDS, SET_DISCOUNT));
+    hints.push(codeWinsOver(30)
+      ? "세트 구성 30종 중 "+t.setN+"종 담김 — 30종을 모두 담으면 "+codeLabel()+"("+setPrice+")이 적용돼요."
+      : "세트 구성 30종 중 "+t.setN+"종 담김 — 30종을 모두 담으면 세트 30% 할인("+setPrice+")이 적용돼요.");
+  }
+  if(t.specialAll && !t.setAll && !t.bundleAll) hints.push(t.codeSpecial
+    ? "스페셜 프리셋 10종 일괄 구매에 "+codeLabel()+"이 적용됐어요. (200,000원 → "+standalone(idsIn("special"), 20)+")"
+    : "스페셜 프리셋 10종 일괄 구매 20% 할인이 적용됐어요. (200,000원 → 160,000원)");
+  else if(!t.bundleAll && !t.setAll && countIn("special")>0){
+    var specialPrice = standalone(idsIn("special"), 20);
+    hints.push(codeWinsOver(20)
+      ? "스페셜 프리셋 10종 중 "+countIn("special")+"종 담김 — 전부 담으면 "+codeLabel()+"("+specialPrice+")이 적용돼요."
+      : "스페셜 프리셋 10종 중 "+countIn("special")+"종 담김 — 전부 담으면 일괄 구매 20% 할인("+specialPrice+")이 적용돼요.");
+  }
+  if(allIn("canon")) hints.push(t.codeCanon
+    ? "캐논 픽쳐스타일 13종 일괄 구매에 "+codeLabel()+"이 적용됐어요."
+    : "캐논 픽쳐스타일 13종 일괄 구매 20% 할인이 적용됐어요.");
+  else if(countIn("canon")>0)
+    hints.push("캐논 픽쳐스타일 13종 중 "+countIn("canon")+"종 담김 — 전부 담으면 "+(codeWinsOver(20) ? codeLabel() : "20% 할인")+"이 적용돼요.");
+  if(allIn("nikon")) hints.push(t.codeNikon
+    ? "니콘 픽쳐컨트롤 11종 일괄 구매에 "+codeLabel()+"이 적용됐어요."
+    : "니콘 픽쳐컨트롤 11종 일괄 구매 20% 할인이 적용됐어요.");
+  else if(countIn("nikon")>0)
+    hints.push("니콘 픽쳐컨트롤 11종 중 "+countIn("nikon")+"종 담김 — 전부 담으면 "+(codeWinsOver(20) ? codeLabel() : "20% 할인")+"이 적용돼요.");
   return hints.join("<br>");
 }
 function renderCart(){
@@ -979,7 +1063,10 @@ function renderCart(){
   document.getElementById("cartHint").innerHTML = hintText();
   var rows = '<div class="r"><span>상품 합계 ('+t.n+'종)</span><span>'+won(t.sub)+'</span></div>';
   if(t.dItem)   rows += '<div class="r disc"><span>개별 할인 ('+t.itemN+'종)</span><span>−'+won(t.dItem)+'</span></div>';
-  if(t.dCode)   rows += '<div class="r disc"><span>할인코드 '+esc(appliedCode.code)+' ('+rateLabel(appliedCode.percent)+'% · '+t.codeN+'종)</span><span>−'+won(t.dCode)+'</span></div>';
+  var codeRowLabel = appliedCode ? '할인코드 '+esc(appliedCode.code)+' ('+rateLabel(appliedCode.percent)+'%'+
+    (t.codeItemN ? ' · '+t.codeItemN+'종' : '')+
+    (t.codeGroups.length ? ' · '+esc(t.codeGroups.join(", ")) : '')+')' : '';
+  if(t.dCode)   rows += '<div class="r disc"><span>'+codeRowLabel+'</span><span>−'+won(t.dCode)+'</span></div>';
   if(t.dPreset) rows += '<div class="r disc"><span>전체 140종 일괄 구매 60% 할인</span><span>−'+won(t.dPreset)+'</span></div>';
   if(t.dSet)    rows += '<div class="r disc"><span>스페셜 올인+20세트 30% 할인</span><span>−'+won(t.dSet)+'</span></div>';
   if(t.dSpecial) rows += '<div class="r disc"><span>스페셜 10종 일괄 구매 20% 할인</span><span>−'+won(t.dSpecial)+'</span></div>';
@@ -1008,10 +1095,12 @@ function orderLines(){
   }
   var presetAll = t.bundleAll;
   if(presetAll){
-    lines.push("- 스페셜 프리셋 10종 + 시즌 프리셋 130종 전부 (전체 140종 일괄 구매)");
+    lines.push("- 스페셜 프리셋 10종 + 시즌 프리셋 130종 전부 (전체 140종 일괄 구매 · "+
+      (t.codePreset ? "할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인" : "60% 할인")+")");
     lines.push("- 일괄 구매자 전용 프리셋 10종 (무료 포함)");
   } else if(t.setAll){
-    lines.push("- 스페셜 프리셋 올인+20세트 30종 (정상가 400,000원 · 30% 할인 세트)");
+    lines.push("- 스페셜 프리셋 올인+20세트 30종 (정상가 400,000원 · "+
+      (t.codeSet ? "할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인 세트" : "30% 할인 세트")+")");
     SET_IDS.map(function(id){return byId[id];})
       .sort(function(a,b){ return PRODUCTS.indexOf(a)-PRODUCTS.indexOf(b); })
       .forEach(function(p){ lines.push("  · ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p, true)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
@@ -1020,14 +1109,19 @@ function orderLines(){
       .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
   } else {
     var doneSpecial = allIn("special");
-    if(doneSpecial) lines.push("- 스페셜 프리셋 10종 전부 (정상가 200,000원 · 일괄 구매 20% 할인)");
+    if(doneSpecial) lines.push("- 스페셜 프리셋 10종 전부 (정상가 200,000원 · "+
+      (t.codeSpecial ? "할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인" : "일괄 구매 20% 할인")+")");
     var doneSeason  = group("season","시즌 프리셋",130);
     cartIds().map(function(id){return byId[id];})
       .filter(function(p){ return (p.cat==="special"&&!doneSpecial)||(p.cat==="season"&&!doneSeason); })
       .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
   }
-  var doneCanon = group("canon","캐논 픽쳐스타일",13);
-  var doneNikon = group("nikon","니콘 픽쳐컨트롤",11);
+  var doneCanon = allIn("canon");
+  if(doneCanon) lines.push("- 캐논 픽쳐스타일 13종 전부 (정상가 130,000원 · "+
+    (t.codeCanon ? "할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인" : "일괄 구매 20% 할인")+")");
+  var doneNikon = allIn("nikon");
+  if(doneNikon) lines.push("- 니콘 픽쳐컨트롤 11종 전부 (정상가 110,000원 · "+
+    (t.codeNikon ? "할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인" : "일괄 구매 20% 할인")+")");
   cartIds().map(function(id){return byId[id];})
     .filter(function(p){ return (p.cat==="canon"&&!doneCanon)||(p.cat==="nikon"&&!doneNikon); })
     .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)); });
@@ -1041,8 +1135,9 @@ function orderText(){
   var out = ["안녕하세요, 프리셋 주문합니다.","","[주문 상품]"].concat(orderLines());
   out.push("", "상품 합계: "+won(t.sub));
   if(t.dItem)   out.push("개별 할인 ("+t.itemN+"종): −"+won(t.dItem));
-  if(appliedCode) out.push("할인코드 "+appliedCode.code+" ("+rateLabel(appliedCode.percent)+"% 할인): −"+won(t.dCode)+
-    (t.dCode ? "" : " (세트·일괄구매 상품에는 적용되지 않음)"));
+  if(appliedCode) out.push("할인코드 "+appliedCode.code+" ("+rateLabel(appliedCode.percent)+"% 할인"+
+    (t.codeGroups.length ? " · "+t.codeGroups.join(", ") : "")+"): −"+won(t.dCode)+
+    (t.dCode ? "" : " (더 큰 기존 할인이 적용되어 코드 할인은 적용되지 않음)"));
   if(t.dPreset) out.push("전체 140종 일괄 구매 60% 할인: −"+won(t.dPreset));
   if(t.dSet)    out.push("스페셜 올인+20세트 30% 할인: −"+won(t.dSet));
   if(t.dSpecial) out.push("스페셜 10종 일괄 구매 20% 할인: −"+won(t.dSpecial));
@@ -1129,7 +1224,9 @@ document.getElementById("addSet").addEventListener("click", function(){
   var done = SET_IDS.every(function(id){return cart[id];});
   SET_IDS.forEach(function(id){ if(done) delete cart[id]; else cart[id]=true; });
   renderAll();
-  toast(done ? "세트 30종을 뺐어요" : "세트 30종을 담았어요 · 30% 할인 적용됐어요");
+  toast(done ? "세트 30종을 뺐어요"
+    : "세트 30종을 담았어요 · "+((appliedCode && appliedCode.percent > 30)
+        ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인" : "30% 할인")+" 적용됐어요");
 });
 document.getElementById("q").addEventListener("input", function(e){
   query = e.target.value; renderGrid();
@@ -1240,6 +1337,8 @@ document.addEventListener("keydown", function(e){
                 "endsAt":"2026-12-31T23:59:59+09:00"}]
    없는 코드·비활성(active:false) 코드·유효기간(시작~종료) 밖 코드는
    적용되지 않고, 종료일시가 지나면 자동으로 만료된다.
+   코드는 개별 상품과 세트·일괄구매 묶음 모두에 적용되며, 기존 할인과
+   중복 없이 더 큰 할인 하나만 적용된다.
    discountPercent가 0이거나 saleEndsAt이 지나면 원래 가격으로 돌아간다.
    {"1":3, ...} 같은 id→fix 개수 형식과 이름 기준 형식도 함께 받아들인다. */
 function fixCountOf(v){
