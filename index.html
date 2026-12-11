@@ -107,6 +107,7 @@
   .badge.re{color:#ffd9a8}
   .badge.top{background:var(--amber);color:#241703}
   .badge.best{background:#c2410c;color:#fff}
+  .badge.sale{background:#b91c1c;color:#fff}
   .detail-badges{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
   .detail-badges .badge{font-size:12px;padding:5px 10px}
   .meta{padding:11px 12px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
@@ -116,6 +117,14 @@
   .row{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
   .price{font-size:14px;color:var(--dim);font-weight:600;white-space:nowrap}
   .price.free{color:var(--ok)}
+  .price.sale{display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.25}
+  .price.sale s{color:var(--dim);font-size:12px;font-weight:500}
+  .price.sale b{color:var(--amber2);font-size:15px}
+  .sale-timer{color:#ff9c8a;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .was{text-decoration:line-through;color:var(--dim)}
+  .now{color:var(--amber2);font-weight:800}
+  .item .pr s{color:var(--dim);margin-right:5px;font-size:12.5px}
+  .item .pr b{color:var(--amber2)}
   .add{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;
     padding:9px 14px;min-height:40px;font-size:14px;font-weight:700;white-space:nowrap}
   .add:hover{border-color:var(--amber)}
@@ -228,7 +237,7 @@
       <a href="https://blog.naver.com/ahr011/224508843326" target="_blank" rel="noopener">블로그 공지에서 세트 구성 보기 ↗</a>
     </div>
     <div class="setdeal-side">
-      <div class="setdeal-price"><s>400,000원</s><strong>280,000원</strong></div>
+      <div class="setdeal-price"><s>400,000원</s><strong id="setPriceNow">280,000원</strong></div>
       <button type="button" id="addSet">세트 30종 담기 · 280,000원</button>
     </div>
   </section>
@@ -247,7 +256,7 @@
 
   <section class="how" id="how">
     <h2>구매 방법</h2>
-    <p class="desc" style="margin-top:0">시즌 프리셋 10,000원, 스페셜 프리셋 20,000원, 캐논 픽쳐스타일·니콘 픽쳐컨트롤 각 10,000원이에요. 프리셋의 파생 버전인 fix는 무료로 함께 제공되고, 전체 140종 일괄 구매 시 60% 할인(1,500,000원 → 600,000원)에 일괄 구매자 전용 프리셋 10종(작업용 5종 모음 포함)이 무료로 포함돼요. 스페셜 프리셋 올인+20세트 30종은 30% 할인(400,000원 → 280,000원)으로 구매할 수 있어요.</p>
+    <p class="desc" style="margin-top:0">시즌 프리셋 10,000원, 스페셜 프리셋 20,000원, 캐논 픽쳐스타일·니콘 픽쳐컨트롤 각 10,000원이에요. 프리셋의 파생 버전인 fix는 무료로 함께 제공되고, 전체 140종 일괄 구매 시 60% 할인(1,500,000원 → 600,000원)에 일괄 구매자 전용 프리셋 10종(작업용 5종 모음 포함)이 무료로 포함돼요. 스페셜 프리셋 10종 전부 구매 시 20% 할인(200,000원 → 160,000원), 스페셜 프리셋 올인+20세트 30종은 30% 할인(400,000원 → 280,000원)으로 구매할 수 있어요. 개별 할인·타임세일 중인 프리셋은 할인 가격으로 표시돼요.</p>
     <div class="steps">
       <div class="step"><div class="n">STEP 1</div><p>원하는 프리셋을 <b>장바구니에 담아</b> 주세요. 전부 담으면 일괄 할인이 자동으로 적용돼요.</p></div>
       <div class="step"><div class="n">STEP 2</div><p>장바구니에서 <b>파일 받을 이메일</b>과 <b>입금자명</b>만 입력하고 <b>구매하기</b>를 눌러 주세요. 메일을 따로 작성하실 필요 없이 주문이 바로 접수돼요.</p></div>
@@ -351,10 +360,57 @@ var SET_PRICE = 400000, SET_DISCOUNT = 120000; /* 30% */
 var BEST10 = {7:1, 4:2, 3:3, 47:4, 41:5, 140:6, 48:7, 123:8, 107:9, 104:10};
 /* 카테고리별 판매 1위: 프리셋 올드스냅필름 / 캐논 인물 012 올인 / 니콘 Classic Negative */
 var TOP1 = {7:"프리셋 판매 1위", 148:"캐논 판매 1위", 166:"니콘 판매 1위"};
+/* ---------- 개별 할인 · 타임세일 ----------
+   할인율(discountPercent)과 타임세일 종료 시간(saleEndsAt)은 shop-data.json에서 읽어온다.
+   종료 시간이 지나면 자동으로 원래 가격으로 돌아간다. */
+function rateLabel(r){ var v = Math.round(r*10)/10; return (v % 1 === 0 ? String(Math.round(v)) : String(v)); }
+function saleState(p, now){
+  now = now || Date.now();
+  var pct = p.discountPercent || 0;
+  var hasPrice = (p.salePrice !== null && p.salePrice !== undefined && p.salePrice < p.price);
+  if(!(pct > 0 || hasPrice)) return null;
+  if(p.saleStartsAt && now < p.saleStartsAt) return null;
+  if(p.saleEndsAt && now >= p.saleEndsAt) return null;
+  var price = hasPrice ? p.salePrice : Math.round(p.price * (100 - pct) / 100);
+  if(price >= p.price) return null;
+  var rate = pct > 0 ? pct : Math.round((1 - price / p.price) * 100);
+  return {price:price, off:p.price - price, rate:rate,
+          endsAt:p.saleEndsAt || null, timed:!!p.saleEndsAt};
+}
+function effPrice(p){ var s = saleState(p); return s ? s.price : p.price; }
+function fmtCountdown(ms){
+  var sec = Math.max(0, Math.ceil(ms / 1000));
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  return pad(h) + ":" + pad(m) + ":" + pad(ss);
+}
+function priceHtml(p){
+  var s = saleState(p);
+  if(!s) return '<span class="price">'+won(p.price)+'</span>';
+  return '<span class="price sale"><s>'+won(p.price)+'</s><b>'+won(s.price)+'</b></span>';
+}
+function itemPriceHtml(p){
+  var s = saleState(p);
+  if(!s) return won(p.price);
+  return '<s>'+won(p.price)+'</s><b>'+won(s.price)+'</b>';
+}
+function priceText(p){
+  var s = saleState(p);
+  if(!s) return won(p.price);
+  return won(s.price)+" (정상가 "+won(p.price)+" · "+rateLabel(s.rate)+"% 할인)";
+}
+function saleTimerHtml(p){
+  var s = saleState(p);
+  if(!s || !s.timed) return "";
+  return '<div class="sale-timer" data-countdown="'+p.id+'">타임세일 종료까지 '+
+    fmtCountdown(s.endsAt - Date.now())+'</div>';
+}
 function badgesHtml(p){
   var b = "";
   if(TOP1[p.id]) b += '<span class="badge top">'+TOP1[p.id]+'</span>';
   if(BEST10[p.id]) b += '<span class="badge best">BEST 10 · '+BEST10[p.id]+'위</span>';
+  var sale = saleState(p);
+  if(sale) b += '<span class="badge sale">'+(sale.timed ? "타임세일 " : "")+rateLabel(sale.rate)+'% 할인</span>';
   if(p.cat==="bundle") b += '<span class="badge free">일괄 구매 시 무료</span>';
   if(p.renewed) b += '<span class="badge re">리뉴얼</span>';
   if(p.fix>0) b += '<span class="badge">fix '+p.fix+'종 무료</span>';
@@ -373,23 +429,39 @@ function countIn(cat){ return idsIn(cat).filter(function(id){return cart[id];}).
 function allIn(cat){ var a=idsIn(cat); return a.length>0 && a.every(function(id){return cart[id];}); }
 
 function totals(){
-  var sub=0, presetSub=0, canonSub=0, nikonSub=0;
+  var sub=0, presetSub=0, specialSub=0, canonSub=0, nikonSub=0;
+  var dItem=0, itemN=0;
+  var ind={special:0,season:0,canon:0,nikon:0,set:0,preset:0};
   cartIds().forEach(function(id){ var p=byId[id]; sub+=p.price;
     if(p.cat==="special"||p.cat==="season") presetSub+=p.price;
+    if(p.cat==="special") specialSub+=p.price;
     if(p.cat==="canon") canonSub+=p.price;
-    if(p.cat==="nikon") nikonSub+=p.price; });
+    if(p.cat==="nikon") nikonSub+=p.price;
+    var sale=saleState(p);
+    if(sale){ dItem+=sale.off; itemN++;
+      if(ind[p.cat]!==undefined) ind[p.cat]+=sale.off;
+      if(SET_IDS.indexOf(p.id)>=0) ind.set+=sale.off;
+      if(p.cat==="special"||p.cat==="season") ind.preset+=sale.off; } });
   var bundleAll = allIn("special") && allIn("season");
   var setN = SET_IDS.filter(function(id){return cart[id];}).length;
   var setAll = setN === SET_IDS.length;
-  var dPreset = bundleAll ? Math.round(presetSub*0.6) : 0;
-  /* 전체 140종 일괄 60% 할인과 세트 30% 할인은 겹쳐 적용하지 않는다 */
-  var dSet    = (!bundleAll && setAll) ? SET_DISCOUNT : 0;
-  var dCanon  = allIn("canon") ? Math.round(canonSub*0.2) : 0;
-  var dNikon  = allIn("nikon") ? Math.round(nikonSub*0.2) : 0;
-  var disc = dPreset+dSet+dCanon+dNikon;
+  var specialAll = allIn("special");
+  /* 일괄 할인은 개별 할인 위에 겹쳐 적용하지 않고, 일괄 할인액에 모자란 만큼만
+     추가로 할인한다. 그래서 개별 할인이 있어도 세트 280,000원·전체 600,000원·
+     스페셜 160,000원·캐논 104,000원·니콘 88,000원보다 비싸지지 않고,
+     개별 할인 합계가 더 크면 그만큼 더 싸진다. */
+  var dPreset  = bundleAll ? Math.max(0, Math.round(presetSub*0.6) - ind.preset) : 0;
+  var dSet     = (!bundleAll && setAll) ? Math.max(0, SET_DISCOUNT - ind.set) : 0;
+  var dSpecial = (!bundleAll && !setAll && specialAll)
+               ? Math.max(0, Math.round(specialSub*0.2) - ind.special) : 0;
+  var dCanon   = allIn("canon") ? Math.max(0, Math.round(canonSub*0.2) - ind.canon) : 0;
+  var dNikon   = allIn("nikon") ? Math.max(0, Math.round(nikonSub*0.2) - ind.nikon) : 0;
+  var disc = dItem+dPreset+dSet+dSpecial+dCanon+dNikon;
   return {sub:sub, disc:disc, total:sub-disc, bundleAll:bundleAll,
-          setAll:setAll, setN:setN,
-          dPreset:dPreset, dSet:dSet, dCanon:dCanon, dNikon:dNikon, n:cartIds().length};
+          setAll:setAll, setN:setN, specialAll:specialAll,
+          dItem:dItem, itemN:itemN,
+          dPreset:dPreset, dSet:dSet, dSpecial:dSpecial,
+          dCanon:dCanon, dNikon:dNikon, n:cartIds().length};
 }
 
 /* ---------- 일괄 담기 버튼 ---------- */
@@ -397,22 +469,37 @@ var BULK = [
   {key:"preset", t:"스페셜+시즌 140종 전부 담기", price:"600,000원",
    d:"1,500,000원에서 60% 할인 · 일괄 구매자 전용 10종(작업용 5종 모음 포함) 무료 포함",
    ids:function(){return idsIn("special").concat(idsIn("season"));}},
+  {key:"special", t:"스페셜 프리셋 10종 전부 담기", price:"160,000원",
+   d:"200,000원에서 20% 할인", ids:function(){return idsIn("special");}},
   {key:"canon", t:"캐논 픽쳐스타일 13종 전부 담기", price:"104,000원",
    d:"130,000원에서 20% 할인", ids:function(){return idsIn("canon");}},
   {key:"nikon", t:"니콘 픽쳐컨트롤 11종 전부 담기", price:"88,000원",
    d:"110,000원에서 20% 할인", ids:function(){return idsIn("nikon");}}
 ];
+function groupStandaloneTotal(ids, groupDiscount){
+  var sub = 0, ind = 0;
+  ids.forEach(function(id){ var p = byId[id]; sub += p.price;
+    var sale = saleState(p); if(sale) ind += sale.off; });
+  return sub - Math.max(ind, groupDiscount);
+}
 function renderSet(){
   var done = SET_IDS.every(function(id){return cart[id];});
+  var total = groupStandaloneTotal(SET_IDS, SET_DISCOUNT);
+  var priceEl = document.getElementById("setPriceNow");
+  if(priceEl) priceEl.textContent = won(total);
   var btn = document.getElementById("addSet");
-  btn.textContent = done ? "세트 담김 ✓ · 빼기" : "세트 30종 담기 · 280,000원";
+  btn.textContent = done ? "세트 담김 ✓ · 빼기" : "세트 30종 담기 · "+won(total);
   btn.classList.toggle("done", done);
 }
 function renderBulk(){
   document.getElementById("bulk").innerHTML = BULK.map(function(b){
-    var done = b.ids().every(function(id){return cart[id];});
+    var ids = b.ids();
+    var done = ids.every(function(id){return cart[id];});
+    var sub = 0;
+    ids.forEach(function(id){ sub += byId[id].price; });
+    var price = won(groupStandaloneTotal(ids, Math.round(sub * (b.key==="preset" ? 0.6 : 0.2))));
     return '<button type="button" data-bulk="'+b.key+'" class="'+(done?"done":"")+'">'+
-      '<span class="t">'+esc(b.t)+'<span>'+(done?"담김 ✓":b.price)+'</span></span>'+
+      '<span class="t">'+esc(b.t)+'<span>'+(done?"담김 ✓":price)+'</span></span>'+
       '<span class="d">'+esc(b.d)+'</span></button>';
   }).join("");
 }
@@ -443,7 +530,7 @@ function renderGrid(){
     var badges = badgesHtml(p);
     var action = p.cat==="bundle"
       ? '<span class="price free">전용 프리셋</span>'
-      : '<span class="price">'+won(p.price)+'</span>'+
+      : priceHtml(p)+
         '<button type="button" class="add'+(inCart?" on":"")+'" data-add="'+p.id+'">'+(inCart?"담김 ✓":"담기")+'</button>';
     var head = p.img
       ? '<button type="button" class="thumb" data-detail="'+p.id+'" aria-label="'+esc(p.name)+' 자세히 보기">'+
@@ -456,7 +543,7 @@ function renderGrid(){
       : (badges?'<div class="badges inline">'+badges+'</div>':"")+
         '<button type="button" class="name namebtn" data-detail="'+p.id+'" aria-label="'+esc(p.name)+' 자세히 보기">'+esc(p.name)+'</button>';
     return '<article class="card'+(inCart?" incart":"")+'">'+head+
-      '<div class="meta">'+nameHtml+
+      '<div class="meta">'+nameHtml+saleTimerHtml(p)+
       '<div class="row">'+action+'</div></div></article>';
   }).join("");
 }
@@ -476,12 +563,15 @@ function openDetail(id){
     '<h2>'+esc(p.name)+'</h2>'+
     (badgesHtml(p) ? '<div class="detail-badges">'+badgesHtml(p)+'</div>' : "")+
     '<p class="desc" style="margin:4px 0">'+esc(CAT_LABEL[p.cat])+
-      (p.cat==="bundle"?"":" · "+won(p.price))+(p.renewed?" · 리뉴얼":"")+'</p>'+
+      (p.cat==="bundle" ? "" : (saleState(p)
+        ? ' · <s class="was">'+won(p.price)+'</s> <b class="now">'+won(effPrice(p))+'</b> ('+rateLabel(saleState(p).rate)+'% 할인)'
+        : " · "+won(p.price)))+(p.renewed?" · 리뉴얼":"")+'</p>'+
+    saleTimerHtml(p)+
     bundleLine+fixLine+
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플 더 보기 ↗</a>':"")+
     (p.cat==="bundle" ? "" :
-      '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":"장바구니에 담기 · "+won(p.price))+'</button>');
+      '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":"장바구니에 담기 · "+won(effPrice(p)))+'</button>');
   document.getElementById("detailOv").classList.add("open");
 }
 
@@ -503,6 +593,8 @@ function hintText(){
   else if(presetN>0) hints.push("스페셜+시즌 140종 중 "+presetN+"종 담김 — 전부 담으면 일괄 구매 60% 할인(600,000원)과 전용 프리셋 10종 무료 포함이 적용돼요.");
   if(t.setAll && !t.bundleAll) hints.push("스페셜 올인+20세트 30종 30% 할인이 적용됐고, 포함된 프리셋의 fix도 함께 제공돼요.");
   else if(!t.bundleAll && t.setN>=20) hints.push("세트 구성 30종 중 "+t.setN+"종 담김 — 30종을 모두 담으면 세트 30% 할인(280,000원)이 적용돼요.");
+  if(t.specialAll && !t.setAll && !t.bundleAll) hints.push("스페셜 프리셋 10종 일괄 구매 20% 할인이 적용됐어요. (200,000원 → 160,000원)");
+  else if(!t.bundleAll && !t.setAll && countIn("special")>0) hints.push("스페셜 프리셋 10종 중 "+countIn("special")+"종 담김 — 전부 담으면 일괄 구매 20% 할인(160,000원)이 적용돼요.");
   if(allIn("canon")) hints.push("캐논 픽쳐스타일 13종 일괄 구매 20% 할인이 적용됐어요.");
   else if(countIn("canon")>0) hints.push("캐논 픽쳐스타일 13종 중 "+countIn("canon")+"종 담김 — 전부 담으면 20% 할인이 적용돼요.");
   if(allIn("nikon")) hints.push("니콘 픽쳐컨트롤 11종 일괄 구매 20% 할인이 적용됐어요.");
@@ -524,7 +616,7 @@ function renderCart(){
       .map(function(p){
         return '<div class="item"><span class="nm">'+esc(p.name)+
           (p.fix>0?' <span style="color:var(--amber2)">+ fix '+p.fix+'종</span>':"")+'</span>'+
-          '<span class="pr">'+won(p.price)+'</span>'+
+          '<span class="pr">'+itemPriceHtml(p)+'</span>'+
           '<button type="button" data-remove="'+p.id+'" aria-label="'+esc(p.name)+' 빼기">빼기</button></div>';
       }).join("");
     rowsHtml.push('<div class="setitems"><details><summary>'+esc(summary)+'</summary>'+rows+'</details></div>');
@@ -536,6 +628,9 @@ function renderCart(){
   if(t.setAll && !t.bundleAll){ groupRow("set","스페셜 올인+20세트 30종",SET_PRICE);
     SET_IDS.forEach(function(id){covered[id]=true;});
     groupItems(SET_IDS, "세트 구성 30종 보기"); }
+  if(t.specialAll && !t.setAll && !t.bundleAll){ groupRow("special","스페셜 프리셋 10종 전부",200000);
+    idsIn("special").forEach(function(id){covered[id]=true;});
+    groupItems(idsIn("special"), "구성 10종 보기"); }
   if(allIn("canon")){ groupRow("canon","캐논 픽쳐스타일 13종 전부",130000);
     idsIn("canon").forEach(function(id){covered[id]=true;});
     groupItems(idsIn("canon"), "구성 13종 보기"); }
@@ -548,15 +643,17 @@ function renderCart(){
     .forEach(function(p){
       rowsHtml.push('<div class="item"><span class="nm">'+esc(p.name)+
         (p.fix>0?' <span style="color:var(--amber2)">+ fix '+p.fix+'종</span>':"")+'</span>'+
-        '<span class="pr">'+won(p.price)+'</span>'+
+        '<span class="pr">'+itemPriceHtml(p)+'</span>'+
         '<button type="button" data-remove="'+p.id+'" aria-label="'+esc(p.name)+' 빼기">빼기</button></div>');
     });
   document.getElementById("cartItems").innerHTML = rowsHtml.length ? rowsHtml.join("")
     : '<div class="item"><span class="nm" style="color:var(--dim)">담긴 프리셋이 없어요.</span></div>';
   document.getElementById("cartHint").innerHTML = hintText();
   var rows = '<div class="r"><span>상품 합계 ('+t.n+'종)</span><span>'+won(t.sub)+'</span></div>';
+  if(t.dItem)   rows += '<div class="r disc"><span>개별 할인 ('+t.itemN+'종)</span><span>−'+won(t.dItem)+'</span></div>';
   if(t.dPreset) rows += '<div class="r disc"><span>전체 140종 일괄 구매 60% 할인</span><span>−'+won(t.dPreset)+'</span></div>';
   if(t.dSet)    rows += '<div class="r disc"><span>스페셜 올인+20세트 30% 할인</span><span>−'+won(t.dSet)+'</span></div>';
+  if(t.dSpecial) rows += '<div class="r disc"><span>스페셜 10종 일괄 구매 20% 할인</span><span>−'+won(t.dSpecial)+'</span></div>';
   if(t.dCanon)  rows += '<div class="r disc"><span>캐논 13종 일괄 구매 20% 할인</span><span>−'+won(t.dCanon)+'</span></div>';
   if(t.dNikon)  rows += '<div class="r disc"><span>니콘 11종 일괄 구매 20% 할인</span><span>−'+won(t.dNikon)+'</span></div>';
   if(t.bundleAll) rows += '<div class="r disc"><span>일괄 구매자 전용 프리셋 10종</span><span>무료 포함</span></div>';
@@ -588,22 +685,23 @@ function orderLines(){
     lines.push("- 스페셜 프리셋 올인+20세트 30종 (정상가 400,000원 · 30% 할인 세트)");
     SET_IDS.map(function(id){return byId[id];})
       .sort(function(a,b){ return PRODUCTS.indexOf(a)-PRODUCTS.indexOf(b); })
-      .forEach(function(p){ lines.push("  · ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+won(p.price)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
+      .forEach(function(p){ lines.push("  · ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
     cartIds().map(function(id){return byId[id];})
       .filter(function(p){ return (p.cat==="special"||p.cat==="season") && SET_IDS.indexOf(p.id)<0; })
-      .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+won(p.price)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
+      .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
   } else {
-    var doneSpecial = group("special","스페셜 프리셋",10);
+    var doneSpecial = allIn("special");
+    if(doneSpecial) lines.push("- 스페셜 프리셋 10종 전부 (정상가 200,000원 · 일괄 구매 20% 할인)");
     var doneSeason  = group("season","시즌 프리셋",130);
     cartIds().map(function(id){return byId[id];})
       .filter(function(p){ return (p.cat==="special"&&!doneSpecial)||(p.cat==="season"&&!doneSeason); })
-      .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+won(p.price)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
+      .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
   }
   var doneCanon = group("canon","캐논 픽쳐스타일",13);
   var doneNikon = group("nikon","니콘 픽쳐컨트롤",11);
   cartIds().map(function(id){return byId[id];})
     .filter(function(p){ return (p.cat==="canon"&&!doneCanon)||(p.cat==="nikon"&&!doneNikon); })
-    .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+won(p.price)); });
+    .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)); });
   return lines;
 }
 function orderText(){
@@ -613,8 +711,10 @@ function orderText(){
   var memo = document.getElementById("memo").value.trim();
   var out = ["안녕하세요, 프리셋 주문합니다.","","[주문 상품]"].concat(orderLines());
   out.push("", "상품 합계: "+won(t.sub));
+  if(t.dItem)   out.push("개별 할인 ("+t.itemN+"종): −"+won(t.dItem));
   if(t.dPreset) out.push("전체 140종 일괄 구매 60% 할인: −"+won(t.dPreset));
   if(t.dSet)    out.push("스페셜 올인+20세트 30% 할인: −"+won(t.dSet));
+  if(t.dSpecial) out.push("스페셜 10종 일괄 구매 20% 할인: −"+won(t.dSpecial));
   if(t.dCanon)  out.push("캐논 13종 일괄 구매 20% 할인: −"+won(t.dCanon));
   if(t.dNikon)  out.push("니콘 11종 일괄 구매 20% 할인: −"+won(t.dNikon));
   out.push("입금 금액: "+won(t.total));
@@ -785,11 +885,14 @@ document.addEventListener("keydown", function(e){
 });
 
 /* ---------- shop-data.json 동기화 ----------
-   페이지가 열릴 때 같은 폴더의 shop-data.json을 읽어, 각 상품의 fix 개수를
-   관리자 페이지에 실제로 업로드된 fix 파일 개수로 바꿔서 보여준다.
-   파일이 없거나 읽기에 실패하면 페이지 안에 적혀 있는 개수를 그대로 보여준다.
-   권장 형식: {"products":[{"id":1,"fix":3}, ...]}
-   {"1":3, ...} 같은 id→개수 형식과 이름 기준 형식도 함께 받아들인다. */
+   페이지가 열릴 때 같은 폴더의 shop-data.json을 읽어, 각 상품의 fix 개수와
+   개별 할인율·타임세일 종료 시간을 관리자 페이지 설정대로 바꿔서 보여준다.
+   파일이 없거나 읽기에 실패하면 페이지 안에 적혀 있는 값을 그대로 보여준다.
+   권장 형식:
+     {"products":[{"id":1,"fix":3,"discountPercent":20,
+                    "saleEndsAt":"2026-12-12T23:59:59+09:00"}, ...]}
+   discountPercent가 0이거나 saleEndsAt이 지나면 원래 가격으로 돌아간다.
+   {"1":3, ...} 같은 id→fix 개수 형식과 이름 기준 형식도 함께 받아들인다. */
 function fixCountOf(v){
   if(Array.isArray(v)) return v.length;
   if(v === null || v === undefined || v === "") return null;
@@ -797,63 +900,243 @@ function fixCountOf(v){
   if(!isFinite(n) || n < 0) return null;
   return Math.floor(n);
 }
-function applyFixEntry(entry){
-  if(!entry || typeof entry !== "object") return false;
-  var fields = ["fix","fixCount","fix_count","fixFileCount","fixFiles","uploadedFixCount","fixes"];
-  var raw;
-  for(var i=0;i<fields.length;i++){
-    if(entry[fields[i]] !== undefined){ raw = entry[fields[i]]; break; }
+function parsePercent(v){
+  if(v === null || v === undefined || v === "") return null;
+  if(typeof v === "string") v = v.replace("%","").trim();
+  var n = Number(v);
+  if(!isFinite(n)) return null;
+  if(n > 0 && n < 1) n = n * 100;   /* 0.2 같은 비율 표기도 20%로 읽는다 */
+  if(n < 0) n = 0;
+  if(n > 100) n = 100;
+  return n;
+}
+function parseSaleTime(v){
+  if(v === null || v === undefined || v === "") return null;
+  if(typeof v === "number" || /^\d+(\.\d+)?$/.test(String(v).trim())){
+    var n = Number(v);
+    if(!isFinite(n) || n <= 0) return null;
+    return n < 1e11 ? Math.round(n * 1000) : Math.round(n);  /* 초/밀리초 모두 허용 */
   }
-  if(raw === undefined) return false;
-  var n = fixCountOf(raw);
-  if(n === null) return false;
-  var p = null;
-  var id = entry.id !== undefined ? entry.id : entry.productId;
-  if(id !== undefined && byId[Number(id)]) p = byId[Number(id)];
-  if(!p){
-    var name = entry.name || entry.title;
-    if(name){
-      name = String(name).trim();
-      for(var j=0;j<PRODUCTS.length;j++){
-        if(PRODUCTS[j].name.trim() === name){ p = PRODUCTS[j]; break; }
+  var str = String(v).trim();
+  var m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if(m) return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+  var t = Date.parse(str);
+  return isNaN(t) ? null : t;
+}
+var PCT_FIELDS = ["discountPercent","discountRate","discount_percent","discount_rate",
+  "salePercent","saleRate","sale_percent","sale_rate","percentOff","offPercent",
+  "percent","rate","discount","할인율"];
+var END_FIELDS = ["saleEndsAt","saleEndAt","saleEnd","sale_end_at","saleEndTime",
+  "timeSaleEndsAt","timeSaleEndAt","timeSaleEnd","discountEndsAt","discountEndAt",
+  "endsAt","endAt","endTime","expiresAt","expireAt","saleUntil","until",
+  "타임세일종료","종료시간"];
+var START_FIELDS = ["saleStartsAt","saleStartAt","timeSaleStartsAt","startsAt",
+  "startAt","startTime","beginAt","시작시간"];
+var PRICE_FIELDS = ["salePrice","discountedPrice","discountPrice","sale_price",
+  "finalPrice","할인가격"];
+function pickField(entry, fields){
+  for(var i=0;i<fields.length;i++){
+    if(entry[fields[i]] !== undefined) return entry[fields[i]];
+  }
+  return undefined;
+}
+function discountFieldsOf(entry){
+  var srcs = [entry];
+  ["discount","timeSale","sale","promotion"].forEach(function(k){
+    if(entry[k] && typeof entry[k] === "object" && !Array.isArray(entry[k])) srcs.push(entry[k]);
+  });
+  var out = {has:false};
+  srcs.forEach(function(src){
+    var pct = pickField(src, PCT_FIELDS);
+    if(pct !== undefined){
+      var p = parsePercent(pct);
+      if(p !== null){ out.percent = p; out.has = true; }
+    }
+    var end = pickField(src, END_FIELDS);
+    if(end !== undefined){ out.end = parseSaleTime(end); out.has = true; }
+    var start = pickField(src, START_FIELDS);
+    if(start !== undefined){ out.start = parseSaleTime(start); out.has = true; }
+    var price = pickField(src, PRICE_FIELDS);
+    if(price !== undefined){
+      var n = Number(price);
+      if(isFinite(n) && n >= 0){ out.price = Math.round(n); out.has = true; }
+    }
+    if(out.end === undefined && out.start){
+      var hours = pickField(src, ["saleHours","durationHours","hours"]);
+      if(hours !== undefined && isFinite(Number(hours))){
+        out.end = out.start + Number(hours) * 3600000; out.has = true;
       }
     }
-  }
-  if(!p) return false;
-  p.fix = n;
-  return true;
+  });
+  return out;
 }
-function applyFixMap(map){
+function findProduct(entry){
+  var id = entry.id !== undefined ? entry.id
+         : (entry.productId !== undefined ? entry.productId : entry.product_id);
+  if(id !== undefined && byId[Number(id)]) return byId[Number(id)];
+  var name = entry.name || entry.title || entry.productName;
+  if(name){
+    name = String(name).trim();
+    for(var j=0;j<PRODUCTS.length;j++){
+      if(PRODUCTS[j].name.trim() === name) return PRODUCTS[j];
+    }
+  }
+  return null;
+}
+function applyEntry(entry, mode){
+  if(!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+  var targets = [];
+  var p = findProduct(entry);
+  if(p) targets = [p];
+  else if(Array.isArray(entry.ids) || Array.isArray(entry.productIds)){
+    (entry.ids || entry.productIds).forEach(function(id){
+      if(byId[Number(id)]) targets.push(byId[Number(id)]);
+    });
+  }
+  else if(entry.cat || entry.category || entry.categories){
+    var cats = entry.categories || [entry.cat || entry.category];
+    targets = PRODUCTS.filter(function(x){ return cats.indexOf(x.cat) >= 0; });
+  }
+  else if(entry.all === true || entry.global === true){
+    targets = PRODUCTS.filter(function(x){ return x.cat !== "bundle"; });
+  }
+  if(!targets.length) return false;
+  var changed = false;
+  if(mode !== "discount"){
+    var raw = pickField(entry,
+      ["fix","fixCount","fix_count","fixFileCount","fixFiles","uploadedFixCount","fixes"]);
+    if(raw !== undefined){
+      var n = fixCountOf(raw);
+      if(n !== null) targets.forEach(function(x){
+        if(x.fix !== n){ x.fix = n; changed = true; }
+      });
+    }
+  }
+  if(mode !== "fix"){
+    var d = discountFieldsOf(entry);
+    if(d.has) targets.forEach(function(x){
+      if(d.percent !== undefined){
+        x.discountPercent = d.percent;
+        if(d.percent === 0 && d.price === undefined) x.salePrice = null;
+      }
+      if(d.price !== undefined) x.salePrice = d.price > 0 ? d.price : null;
+      if(d.end !== undefined) x.saleEndsAt = d.end;
+      if(d.start !== undefined) x.saleStartsAt = d.start;
+      changed = true;
+    });
+  }
+  return changed;
+}
+function applyList(list, mode){
+  var changed = false;
+  list.forEach(function(entry){ if(applyEntry(entry, mode)) changed = true; });
+  return changed;
+}
+function applyMap(map, mode){
   var changed = false;
   Object.keys(map).forEach(function(k){
-    var v = map[k];
-    var entry = (v && typeof v === "object" && !Array.isArray(v)) ? v : {fix:v};
+    var v = map[k], entry;
+    if(v && typeof v === "object" && !Array.isArray(v)){
+      entry = {};
+      for(var key in v) entry[key] = v[key];
+    } else if(mode === "discount"){
+      entry = {discountPercent:v};
+    } else {
+      entry = {fix:v};
+    }
     if(byId[Number(k)] && String(Number(k)) === String(k).trim()) entry.id = Number(k);
     else if(entry.name === undefined && entry.id === undefined) entry.name = k;
-    if(applyFixEntry(entry)) changed = true;
+    if(applyEntry(entry, mode)) changed = true;
   });
   return changed;
 }
 function applyShopData(data){
-  if(Array.isArray(data)){
-    var changed = false;
-    data.forEach(function(entry){ if(applyFixEntry(entry)) changed = true; });
-    return changed;
-  }
+  if(Array.isArray(data)) return applyList(data);
   if(!data || typeof data !== "object") return false;
+  var changed = false;
+  /* 전체/카테고리 공통 타임세일을 먼저 적용하고, 상품별 설정이 덮어쓴다 */
+  ["timeSale","sale","globalDiscount","globalSale"].forEach(function(k){
+    var g = data[k];
+    if(g && typeof g === "object" && !Array.isArray(g)){
+      var e = {};
+      for(var key in g) e[key] = g[key];
+      if(e.id === undefined && !e.name && !e.ids && !e.productIds &&
+         !e.cat && !e.category && !e.categories) e.all = true;
+      if(applyEntry(e, "discount")) changed = true;
+    }
+  });
+  ["timeSales","sales","promotions"].forEach(function(k){
+    var v = data[k];
+    if(Array.isArray(v)){ if(applyList(v, "discount")) changed = true; }
+    else if(v && typeof v === "object"){ if(applyMap(v, "discount")) changed = true; }
+  });
   var list = data.products || data.items || data.data;
-  if(Array.isArray(list)){
-    var changedList = false;
-    list.forEach(function(entry){ if(applyFixEntry(entry)) changedList = true; });
-    return changedList;
+  if(Array.isArray(list)){ if(applyList(list)) changed = true; }
+  else if(list && typeof list === "object"){ if(applyMap(list)) changed = true; }
+  var fixMap = data.fixCounts || data.fixes || (data.fix && typeof data.fix === "object" ? data.fix : null);
+  if(fixMap && typeof fixMap === "object" && !Array.isArray(fixMap)){
+    if(applyMap(fixMap, "fix")) changed = true;
   }
-  if(list && typeof list === "object") return applyFixMap(list);
-  var map = data.fixCounts || data.fixes || data.fix;
-  if(map && typeof map === "object" && !Array.isArray(map)) return applyFixMap(map);
-  return applyFixMap(data);
+  ["discounts","discountRates","saleDiscounts","individualDiscounts"].forEach(function(k){
+    var v = data[k];
+    if(Array.isArray(v)){ if(applyList(v, "discount")) changed = true; }
+    else if(v && typeof v === "object"){ if(applyMap(v, "discount")) changed = true; }
+  });
+  if(!list && !fixMap && !data.discounts && !data.timeSale && !data.timeSales){
+    if(applyMap(data)) changed = true;
+  }
+  return changed;
+}
+
+/* ---------- 타임세일 카운트다운 (1초마다) ---------- */
+var saleTimer = null, lastSaleSig = "";
+function saleSignature(){
+  var now = Date.now();
+  return PRODUCTS.map(function(p){ return saleState(p, now) ? "1" : "0"; }).join("");
+}
+function hasFutureSaleBoundary(){
+  var now = Date.now();
+  return PRODUCTS.some(function(p){
+    return (p.saleEndsAt && p.saleEndsAt > now) ||
+           (p.saleStartsAt && p.saleStartsAt > now);
+  });
+}
+function refreshCountdowns(){
+  var now = Date.now();
+  document.querySelectorAll("[data-countdown]").forEach(function(el){
+    var p = byId[Number(el.getAttribute("data-countdown"))];
+    var sale = p && saleState(p, now);
+    if(sale && sale.timed){
+      el.textContent = "타임세일 종료까지 " + fmtCountdown(sale.endsAt - now);
+    }
+  });
+}
+function startSaleTimer(){
+  if(saleTimer) clearInterval(saleTimer);
+  saleTimer = null;
+  lastSaleSig = saleSignature();
+  if(!hasFutureSaleBoundary()) return;
+  saleTimer = setInterval(function(){
+    refreshCountdowns();
+    var sig = saleSignature();
+    if(sig !== lastSaleSig){
+      /* 타임세일이 끝나거나 시작되면 가격·장바구니 합계를 원래대로 되돌린다 */
+      lastSaleSig = sig;
+      renderAll();
+      if(currentDetailId !== null &&
+         document.getElementById("detailOv").classList.contains("open")){
+        openDetail(currentDetailId);
+      }
+      refreshCountdowns();
+      if(!hasFutureSaleBoundary()){
+        clearInterval(saleTimer);
+        saleTimer = null;
+      }
+    }
+  }, 1000);
 }
 function loadShopData(){
-  if(!window.fetch) return;
+  if(!window.fetch){ startSaleTimer(); return; }
   fetch("shop-data.json?t=" + Date.now(), {
     cache: "no-store",
     headers: { "Accept": "application/json" }
@@ -861,18 +1144,32 @@ function loadShopData(){
     if(!res.ok) throw new Error("shop-data.json not found");
     return res.json();
   }).then(function(data){
-    if(!applyShopData(data)) return;
+    var changed = applyShopData(data);
+    startSaleTimer();
+    if(!changed) return;
     renderAll();
     if(currentDetailId !== null &&
        document.getElementById("detailOv").classList.contains("open")){
       openDetail(currentDetailId);
     }
+    refreshCountdowns();
   }).catch(function(){
-    /* shop-data.json이 없거나 읽기에 실패하면 페이지 안의 개수를 그대로 둔다 */
+    /* shop-data.json이 없거나 읽기에 실패하면 페이지 안의 값을 그대로 둔다 */
+    startSaleTimer();
   });
 }
-
+/* 페이지 안에 할인 정보가 함께 적혀 있는 경우도 그대로 반영한다 */
+PRODUCTS.forEach(function(p){
+  var d = discountFieldsOf(p);
+  if(d.has){
+    if(d.percent !== undefined) p.discountPercent = d.percent;
+    if(d.price !== undefined) p.salePrice = d.price > 0 ? d.price : null;
+    if(d.end !== undefined) p.saleEndsAt = d.end;
+    if(d.start !== undefined) p.saleStartsAt = d.start;
+  }
+});
 renderAll();
+startSaleTimer();
 loadShopData();
 </script>
 </body>
