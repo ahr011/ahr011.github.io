@@ -117,6 +117,14 @@
   .tabs .tab-count{display:inline-block;min-width:20px;padding:1px 6px;margin-left:5px;border-radius:999px;
     background:#b91c1c;color:#fff;font-size:12px;font-weight:800;text-align:center;vertical-align:1px}
   .tabs button.sale-tab.on .tab-count{background:#fff;color:#b91c1c}
+  .tabs button.set-tab{border-color:#6b4d0d;color:var(--amber2)}
+  .tabs button.set-tab.on{background:var(--amber);border-color:var(--amber);color:#241703}
+  .set-panel{padding-bottom:18px}
+  .set-panel[hidden],.grid[hidden],.search[hidden]{display:none}
+  @media(max-width:560px){
+    .tabs{gap:7px}
+    .tabs button{padding:8px 12px;min-height:40px;font-size:13.5px}
+  }
   .search{margin-top:10px;display:flex;gap:8px;align-items:center}
   .search input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:10px;
     color:var(--text);padding:11px 14px;min-height:44px;font-size:15px;min-width:0}
@@ -261,6 +269,16 @@
     </form>
   </section>
 
+
+  <div class="toolbar">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="search" id="searchRow">
+      <input id="q" type="search" placeholder="프리셋 이름 검색" aria-label="프리셋 이름 검색" />
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <section class="set-panel" id="setPanel" aria-label="할인 패키지" hidden>
   <section class="setdeal" aria-label="세트 할인">
     <div class="setdeal-main">
       <span class="setdeal-tag" id="setTag">세트 30% 할인</span>
@@ -276,14 +294,7 @@
   </section>
 
   <div class="bulk" id="bulk"></div>
-
-  <div class="toolbar">
-    <div class="tabs" id="tabs" role="tablist"></div>
-    <div class="search">
-      <input id="q" type="search" placeholder="프리셋 이름 검색" aria-label="프리셋 이름 검색" />
-      <span class="count" id="count"></span>
-    </div>
-  </div>
+  </section>
 
   <main class="grid" id="grid"></main>
 
@@ -356,6 +367,7 @@ var BANK = "토스뱅크 100006810198 안형록";
 var CATS = [
   {key:"all", label:"전체"},
   {key:"timesale", label:"타임세일 모아보기"},
+  {key:"sets", label:"할인 패키지"},
   {key:"special", label:"스페셜 10종"},
   {key:"season", label:"시즌 130종"},
   {key:"canon", label:"캐논 픽쳐스타일 13종"},
@@ -1078,13 +1090,14 @@ function timeSaleProducts(){
 function renderTabs(){
   var saleN = timeSaleProducts().length;
   document.getElementById("tabs").innerHTML = CATS.map(function(c){
-    var cls = (activeCat===c.key?"on":"")+(c.key==="timesale"?" sale-tab":"");
+    var cls = (activeCat===c.key?"on":"")+(c.key==="timesale"?" sale-tab":"")+(c.key==="sets"?" set-tab":"");
     var count = c.key==="timesale"
       ? ' <span class="tab-count" aria-label="진행 중인 타임세일 '+saleN+'종">'+saleN+'</span>' : "";
     return '<button type="button" role="tab" aria-selected="'+(activeCat===c.key)+'" data-cat="'+c.key+'" class="'+cls.trim()+'">'+esc(c.label)+count+'</button>';
   }).join("");
 }
 function visible(){
+  if(activeCat==="sets") return [];
   var q = query.trim().toLowerCase();
   var list = activeCat==="timesale" ? timeSaleProducts() : PRODUCTS;
   return list.filter(function(p){
@@ -1094,6 +1107,13 @@ function visible(){
   });
 }
 function renderGrid(){
+  /* 세트·일괄구매 탭에서만 세트 배너와 일괄구매 카드를 보여주고,
+     상품 그리드와 검색창은 숨긴다. 다른 탭에서는 반대로 한다. */
+  var isSets = activeCat==="sets";
+  document.getElementById("setPanel").hidden = !isSets;
+  document.getElementById("grid").hidden = isSets;
+  document.getElementById("searchRow").hidden = isSets;
+  if(isSets) return;
   var list = visible();
   document.getElementById("count").textContent = list.length+"종";
   if(!list.length){
@@ -1416,7 +1436,12 @@ document.addEventListener("click", function(e){
   var det = e.target.closest("[data-detail]");
   if(det){ openDetail(Number(det.getAttribute("data-detail"))); return; }
   var cat = e.target.closest("[data-cat]");
-  if(cat){ activeCat = cat.getAttribute("data-cat"); renderTabs(); renderGrid(); return; }
+  if(cat){ activeCat = cat.getAttribute("data-cat"); renderTabs(); renderGrid();
+    if(activeCat==="sets"){
+      var tb = document.querySelector(".toolbar");
+      if(tb) window.scrollTo({top:Math.max(0, tb.offsetTop), behavior:"smooth"});
+    }
+    return; }
   var bulk = e.target.closest("[data-bulk]");
   if(bulk){
     var b = BULK.filter(function(x){return x.key===bulk.getAttribute("data-bulk");})[0];
