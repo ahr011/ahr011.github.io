@@ -120,7 +120,8 @@
   .price.sale{display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1.25}
   .price.sale s{color:var(--dim);font-size:12px;font-weight:500}
   .price.sale b{color:var(--amber2);font-size:15px}
-  .sale-timer{color:#ff9c8a;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .sale-timer{color:#ff9c8a;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1.45}
+  .sale-timer .sale-remain{font-size:13.5px}
   .was{text-decoration:line-through;color:var(--dim)}
   .now{color:var(--amber2);font-weight:800}
   .item .pr s{color:var(--dim);margin-right:5px;font-size:12.5px}
@@ -399,11 +400,24 @@ function priceText(p){
   if(!s) return won(p.price);
   return won(s.price)+" (정상가 "+won(p.price)+" · "+rateLabel(s.rate)+"% 할인)";
 }
+function fmtSaleEnd(ts){
+  var d = new Date(ts);
+  var h24 = d.getHours(), ampm = h24 < 12 ? "오전" : "오후";
+  var h = h24 % 12; if(h === 0) h = 12;
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  var date = (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear()+". " : "")+
+    (d.getMonth()+1)+". "+d.getDate()+".";
+  var time = ampm+" "+h+":"+pad(d.getMinutes())+
+    (d.getSeconds() ? ":"+pad(d.getSeconds()) : "");
+  return date+" "+time;
+}
 function saleTimerHtml(p){
   var s = saleState(p);
   if(!s || !s.timed) return "";
-  return '<div class="sale-timer" data-countdown="'+p.id+'">타임세일 종료까지 '+
-    fmtCountdown(s.endsAt - Date.now())+'</div>';
+  return '<div class="sale-timer" data-countdown="'+p.id+'">'+
+    '<div class="sale-ends">타임세일 '+fmtSaleEnd(s.endsAt)+'까지</div>'+
+    '<div class="sale-remain">남은 시간 <span data-remain>'+
+      fmtCountdown(s.endsAt - Date.now())+'</span></div></div>';
 }
 function badgesHtml(p){
   var b = "";
@@ -1107,7 +1121,9 @@ function refreshCountdowns(){
     var p = byId[Number(el.getAttribute("data-countdown"))];
     var sale = p && saleState(p, now);
     if(sale && sale.timed){
-      el.textContent = "타임세일 종료까지 " + fmtCountdown(sale.endsAt - now);
+      /* 종료 시각 줄은 그대로 두고 남은 시간 숫자만 매 초 갱신한다 */
+      var remain = el.querySelector("[data-remain]");
+      if(remain) remain.textContent = fmtCountdown(sale.endsAt - now);
     }
   });
 }
