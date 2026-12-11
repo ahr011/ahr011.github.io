@@ -155,7 +155,7 @@
   .tabs button.set-tab{border-color:#6b4d0d;color:var(--amber2)}
   .tabs button.set-tab.on{background:var(--amber);border-color:var(--amber);color:#241703}
   .set-panel{padding-bottom:18px}
-  .set-panel[hidden],.grid[hidden],.search[hidden]{display:none}
+  .set-panel[hidden],.grid[hidden],.search[hidden],.sortrow[hidden]{display:none}
   @media(max-width:560px){
     .tabs{gap:7px}
     .tabs button{padding:8px 12px;min-height:40px;font-size:13.5px}
@@ -164,6 +164,12 @@
   .search input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:10px;
     color:var(--text);padding:11px 14px;min-height:44px;font-size:15px;min-width:0}
   .search input:focus{outline:2px solid var(--amber);outline-offset:1px}
+
+  /* 정렬 토글 (검색창 아래 왼쪽) */
+  .sortrow{display:flex;align-items:center;gap:8px;padding:14px 0 0}
+  .sort-btn{background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    border-radius:999px;padding:9px 15px;min-height:40px;font-size:14px;font-weight:600}
+  .sort-btn.on{background:var(--amber);border-color:var(--amber);color:#241703;font-weight:800}
 
   .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:18px 0 8px}
   @media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
@@ -337,6 +343,10 @@
     <div class="search" id="searchRow">
       <input id="q" type="search" placeholder="프리셋 이름 검색" aria-label="프리셋 이름 검색" />
     </div>
+  </div>
+
+  <div class="sortrow" id="sortRow">
+    <button type="button" id="sortSales" class="sort-btn" aria-pressed="false">판매량순</button>
   </div>
 
   <section class="set-panel" id="setPanel" aria-label="할인 패키지" hidden>
@@ -1051,6 +1061,7 @@ function syncCodesFromShopData(data){
 var cart = {};           // id -> true
 var activeCat = "all";
 var query = "";
+var sortBySales = false; // 판매량순 토글 (2024–2026 판매량 내림차순)
 
 function won(n){ return n.toLocaleString("ko-KR")+"원"; }
 function esc(s){ return String(s||"").replace(/[&<>"']/g,function(c){
@@ -1279,11 +1290,22 @@ function visible(){
   if(activeCat==="sets") return [];
   var q = query.trim().toLowerCase();
   var list = activeCat==="timesale" ? timeSaleProducts() : PRODUCTS;
-  return list.filter(function(p){
+  var out = list.filter(function(p){
     if(activeCat!=="all" && activeCat!=="timesale" && p.cat!==activeCat) return false;
     if(q && p.name.toLowerCase().indexOf(q)<0) return false;
     return true;
   });
+  if(sortBySales){
+    /* 2024–2026 판매량(sales2426, 없으면 0) 내림차순.
+       판매량이 같거나 0인 상품은 원래 기본 순서를 그대로 유지한다. */
+    out = out.map(function(p,i){ return {p:p, i:i}; })
+      .sort(function(a,b){
+        var d = (Number(b.p.sales2426)||0) - (Number(a.p.sales2426)||0);
+        return d !== 0 ? d : a.i - b.i;
+      })
+      .map(function(x){ return x.p; });
+  }
+  return out;
 }
 function renderGrid(){
   /* 세트·일괄구매 탭에서만 세트 배너와 일괄구매 카드를 보여주고,
@@ -1292,6 +1314,7 @@ function renderGrid(){
   document.getElementById("setPanel").hidden = !isSets;
   document.getElementById("grid").hidden = isSets;
   document.getElementById("searchRow").hidden = isSets;
+  document.getElementById("sortRow").hidden = isSets;
   if(isSets) return;
   var list = visible();
   if(!list.length){
@@ -1670,6 +1693,15 @@ document.getElementById("addSet").addEventListener("click", function(){
 document.getElementById("q").addEventListener("input", function(e){
   query = e.target.value; renderGrid();
 });
+/* 판매량순 토글: 켜면 현재 탭·검색 결과 안에서 2024–2026 판매량
+   많은 순으로, 다시 누르면 원래 기본 순서로 돌아간다. */
+document.getElementById("sortSales").addEventListener("click", function(){
+  sortBySales = !sortBySales;
+  this.classList.toggle("on", sortBySales);
+  this.setAttribute("aria-pressed", String(sortBySales));
+  this.textContent = sortBySales ? "판매량순 ✓" : "판매량순";
+  renderGrid();
+});
 document.getElementById("openCart").addEventListener("click", function(){
   renderCart();
   document.getElementById("cartOv").classList.add("open");
@@ -1822,8 +1854,10 @@ document.addEventListener("keydown", function(e){
    권장 형식:
      {"discountNoticeTitle":"스트릿스냅추천_모든 프리셋 다드림 올인 60%할인",
       "discountNoticeUrl":"https://blog.naver.com/ahr011/224508845413",
-      "products":[{"id":1,"fix":3,"discountPercent":20,
+      "products":[{"id":1,"fix":3,"discountPercent":20,"sales2426":120,
                     "saleEndsAt":"2026-12-12T23:59:59+09:00"}, ...]}
+   sales2426은 2024–2026 판매량 합계로, '판매량순' 정렬에 쓰인다.
+   값이 없으면 0으로 취급해 기본 순서대로 뒤에 보여준다.
    discountNoticeTitle/discountNoticeUrl이 없으면 공지 바는 페이지 안에
    적혀 있는 글자와 링크를 그대로 보여준다.
    할인코드는 codes 목록으로 검증한다:
@@ -1953,6 +1987,16 @@ function applyEntry(entry, mode){
       if(n !== null) targets.forEach(function(x){
         if(x.fix !== n){ x.fix = n; changed = true; }
       });
+    }
+    /* 2024–2026 판매량 합계 (판매량순 정렬 기준, 없으면 0으로 취급) */
+    if(entry.sales2426 !== undefined){
+      var s = Number(entry.sales2426);
+      if(isFinite(s) && s >= 0){
+        s = Math.floor(s);
+        targets.forEach(function(x){
+          if(x.sales2426 !== s){ x.sales2426 = s; changed = true; }
+        });
+      }
     }
   }
   if(mode !== "fix"){
