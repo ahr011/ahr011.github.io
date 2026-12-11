@@ -218,6 +218,22 @@
   .cta{background:var(--amber);color:#241703;border:0;border-radius:12px;padding:14px 22px;
     min-height:50px;font-size:16px;font-weight:800;white-space:nowrap}
   .cta:disabled{background:var(--panel2);color:var(--dim);cursor:default}
+  .cartbar .sum .a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .clear-cart{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);
+    border:1px solid var(--line);color:var(--text);border-radius:12px;padding:14px 16px;
+    min-height:50px;font-size:15px;font-weight:700;white-space:nowrap}
+  .clear-cart svg{width:17px;height:17px;flex:none}
+  .clear-cart:hover{border-color:var(--accent);color:#ffb59d}
+  @media(max-width:480px){
+    .cartbar .inner{gap:8px}
+    .cartbar .cta{padding:14px 16px}
+    .clear-cart{padding:14px 12px}
+  }
+  .confirm-row{display:flex;gap:9px;margin-top:16px}
+  .confirm-cancel{flex:1;background:none;border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:14px;min-height:52px;font-size:15.5px;font-weight:700}
+  .confirm-clear{flex:1;background:#b91c1c;color:#fff;border:0;border-radius:12px;
+    padding:14px;min-height:52px;font-size:15.5px;font-weight:800}
 
   /* 오버레이 */
   .overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.66);display:none}
@@ -343,6 +359,7 @@
       <div class="a" id="cartLabel">장바구니 비어 있음</div>
       <div class="b" id="cartTotal">0원</div>
     </div>
+    <button class="clear-cart" id="clearCart" type="button" aria-label="장바구니 비우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>비우기</button>
     <button class="cta" id="openCart" disabled>구매하기</button>
   </div>
 </div>
@@ -396,6 +413,18 @@
     <p class="err" id="err"></p>
     <button class="order" id="buyNow" type="button">구매하기</button>
     <p class="note" id="buyNote"><b>구매하기</b> 클릭 시 주문 바로 접수. 메일 작성 불필요. 접수 후 위 계좌 입금, 입금 확인 후 입력 이메일로 프리셋 파일 발송.</p>
+  </div>
+</div>
+
+<div class="overlay" id="clearOv" role="dialog" aria-modal="true" aria-label="장바구니 비우기">
+  <div class="sheet">
+    <button class="x" data-close aria-label="닫기">✕</button>
+    <h2>장바구니 비우기</h2>
+    <p class="desc" id="clearDesc">담긴 상품 전부 비웁니다.</p>
+    <div class="confirm-row">
+      <button class="confirm-cancel" id="clearCancel" type="button">취소</button>
+      <button class="confirm-clear" id="clearConfirm" type="button">전부 비우기</button>
+    </div>
   </div>
 </div>
 
@@ -1608,6 +1637,26 @@ document.getElementById("q").addEventListener("input", function(e){
 document.getElementById("openCart").addEventListener("click", function(){
   renderCart();
   document.getElementById("cartOv").classList.add("open");
+});
+/* 장바구니 비우기: 실수 방지용 확인 창을 거친 뒤 한 번에 비운다.
+   renderAll이 상품 담기 버튼·합계·할인코드 개수 진행까지 모두 초기화한다. */
+document.getElementById("clearCart").addEventListener("click", function(){
+  var n = totals().n;
+  if(!n) return;
+  document.getElementById("clearDesc").textContent =
+    "담긴 "+n+"종 전부 비웁니다."+
+    (appliedCode && appliedCode.minItems ? " 할인코드 개수 진행도 초기화됩니다." : "");
+  document.getElementById("clearOv").classList.add("open");
+  document.getElementById("clearCancel").focus();
+});
+document.getElementById("clearCancel").addEventListener("click", function(){
+  document.getElementById("clearOv").classList.remove("open");
+});
+document.getElementById("clearConfirm").addEventListener("click", function(){
+  cart = {};
+  document.getElementById("clearOv").classList.remove("open");
+  renderAll();
+  toast("장바구니 비움");
 });
 document.getElementById("copyAcct").addEventListener("click", function(){
   copyText("100006810198", "계좌번호 복사됨");
