@@ -234,6 +234,18 @@
     border-radius:12px;padding:14px;min-height:52px;font-size:15.5px;font-weight:700}
   .confirm-clear{flex:1;background:#b91c1c;color:#fff;border:0;border-radius:12px;
     padding:14px;min-height:52px;font-size:15.5px;font-weight:800}
+  .confirm-order{flex:1.4;background:var(--amber);color:#241703;border:0;border-radius:12px;
+    padding:14px;min-height:52px;font-size:15.5px;font-weight:800}
+
+  /* 캐논·니콘 주의 팝업: 구매 창 위에 뜬다 */
+  #noticeOv{z-index:50}
+  @media(min-width:720px){.sheet.notice-sheet{width:min(480px,92vw)}}
+  .notice-sec{margin-top:12px;background:var(--bg);border:1px solid var(--line);
+    border-radius:12px;padding:14px 16px}
+  .notice-sec[hidden]{display:none}
+  .notice-sec h3{margin:0 0 6px;font-size:15.5px}
+  .notice-sec p{margin:0;color:var(--dim);font-size:14.5px;line-height:1.65;word-break:keep-all}
+  .notice-sec p+p{margin-top:6px}
 
   /* 오버레이 */
   .overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.66);display:none}
@@ -424,6 +436,26 @@
     <div class="confirm-row">
       <button class="confirm-cancel" id="clearCancel" type="button">취소</button>
       <button class="confirm-clear" id="clearConfirm" type="button">전부 비우기</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="noticeOv" role="alertdialog" aria-modal="true" aria-label="구매 전 확인">
+  <div class="sheet notice-sheet">
+    <button class="x" data-close aria-label="닫기">✕</button>
+    <h2>구매 전 확인</h2>
+    <div class="notice-sec" id="noticeCanon" hidden>
+      <h3>캐논 픽쳐스타일</h3>
+      <p>캐논 카메라 바디에 넣어서 사용하는 제품입니다.</p>
+    </div>
+    <div class="notice-sec" id="noticeNikon" hidden>
+      <h3>니콘 픽쳐컨트롤</h3>
+      <p>니콘 카메라 바디에 넣어서 사용하는 제품입니다.</p>
+      <p>플렉시블 컬러 픽쳐컨트롤은 최신 지원 기종에서만 적용됩니다.</p>
+    </div>
+    <div class="confirm-row">
+      <button class="confirm-cancel" id="noticeCancel" type="button">취소</button>
+      <button class="confirm-order" id="noticeConfirm" type="button">확인하고 구매하기</button>
     </div>
   </div>
 </div>
@@ -1619,6 +1651,10 @@ document.addEventListener("click", function(e){
   }
   var rem = e.target.closest("[data-remove]");
   if(rem){ delete cart[Number(rem.getAttribute("data-remove"))]; renderAll(); return; }
+  /* 주의 팝업의 닫기·바깥 클릭은 팝업만 닫는다(구매 창 유지, 주문 진행 안 함) */
+  if(e.target.id === "noticeOv" || e.target.closest("#noticeOv [data-close]")){
+    closeBrandNotice(); return;
+  }
   if(e.target.closest("[data-close]") || e.target.classList.contains("overlay")){
     document.querySelectorAll(".overlay").forEach(function(o){ o.classList.remove("open"); });
   }
@@ -1678,17 +1714,46 @@ function resetOrder(){
   document.getElementById("cartOv").classList.remove("open");
   renderAll();
 }
-document.getElementById("buyNow").addEventListener("click", function(){
-  if(orderSending) return;
-  if(orderDone){ resetOrder(); return; } /* 접수 완료 버튼을 누르면 구매하기 창이 닫힌다 */
+/* 주문 접수 전 공통 확인: 할인코드 만료 여부와 입력값 검증.
+   주의 팝업 확인 뒤에도 다시 거친다(팝업이 떠 있는 사이 코드가 만료될 수 있음). */
+function orderPreChecks(){
   if(appliedCode && appliedCode.endsAt && Date.now() >= appliedCode.endsAt){
     expireAppliedCode();
     var errEl = document.getElementById("err");
     errEl.textContent = "할인코드 만료 · 해제됨. 바뀐 입금 금액 확인 후 다시 시도.";
     errEl.style.display = "block";
-    return;
+    return false;
   }
-  if(!validate()) return;
+  return validate();
+}
+/* 캐논 픽쳐스타일·니콘 픽쳐컨트롤 주의 팝업.
+   장바구니에 해당 브랜드 상품이 있을 때만, 담긴 브랜드 내용만 보여준다.
+   일괄구매 묶음도 구성 상품이 장바구니에 들어가므로 함께 걸린다.
+   확인을 눌러야 주문이 진행되고, 취소·닫기는 구매 창으로 돌아간다. */
+function showBrandNotice(){
+  document.getElementById("noticeCanon").hidden = countIn("canon") === 0;
+  document.getElementById("noticeNikon").hidden = countIn("nikon") === 0;
+  document.getElementById("noticeOv").classList.add("open");
+  document.getElementById("noticeCancel").focus();
+}
+function closeBrandNotice(){
+  document.getElementById("noticeOv").classList.remove("open");
+}
+document.getElementById("buyNow").addEventListener("click", function(){
+  if(orderSending) return;
+  if(orderDone){ resetOrder(); return; } /* 접수 완료 버튼을 누르면 구매하기 창이 닫힌다 */
+  if(!orderPreChecks()) return;
+  if(countIn("canon") > 0 || countIn("nikon") > 0){ showBrandNotice(); return; }
+  submitOrder();
+});
+document.getElementById("noticeCancel").addEventListener("click", closeBrandNotice);
+document.getElementById("noticeConfirm").addEventListener("click", function(){
+  closeBrandNotice();
+  if(orderSending || orderDone) return;
+  if(!orderPreChecks()) return;
+  submitOrder();
+});
+function submitOrder(){
   var btn = document.getElementById("buyNow");
   var err = document.getElementById("err");
   var t = totals();
@@ -1740,9 +1805,13 @@ document.getElementById("buyNow").addEventListener("click", function(){
     btn.disabled = false;
     btn.textContent = "구매하기";
   }).then(function(){ orderSending = false; });
-});
+}
 document.addEventListener("keydown", function(e){
-  if(e.key==="Escape") document.querySelectorAll(".overlay").forEach(function(o){ o.classList.remove("open"); });
+  if(e.key!=="Escape") return;
+  /* 주의 팝업이 떠 있으면 팝업만 닫고 구매 창은 남긴다 */
+  var noticeOv = document.getElementById("noticeOv");
+  if(noticeOv.classList.contains("open")){ noticeOv.classList.remove("open"); return; }
+  document.querySelectorAll(".overlay").forEach(function(o){ o.classList.remove("open"); });
 });
 
 /* ---------- shop-data.json 동기화 ----------
