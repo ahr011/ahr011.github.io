@@ -30,6 +30,31 @@
     color:var(--amber2);font-size:14px;font-weight:600;text-decoration:none}
   .notice a:hover{text-decoration:underline}
 
+  /* 할인코드 */
+  .codebox{margin:14px 0 0;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:14px 16px}
+  .codebox.applied{background:#14240f;border-color:#3d5a2a;display:flex;flex-wrap:wrap;
+    align-items:center;gap:10px}
+  .code-label{display:block;font-size:14.5px;font-weight:700;margin-bottom:9px}
+  .code-row{display:flex;gap:8px}
+  .code-row input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);
+    border-radius:10px;color:var(--text);padding:11px 14px;min-height:46px;font-size:16px;
+    text-transform:uppercase}
+  .code-row input:focus{outline:2px solid var(--amber);outline-offset:1px}
+  .code-apply{background:var(--amber);color:#241703;border:0;border-radius:10px;
+    padding:11px 22px;min-height:46px;font-size:15px;font-weight:800;white-space:nowrap}
+  .code-msg{display:none;margin:9px 0 0;font-size:13.5px;color:var(--dim)}
+  .code-msg.show{display:block}
+  .code-msg.error{color:#ff9c8a;font-weight:700}
+  .code-applied{display:flex;align-items:center;gap:9px;font-size:15.5px;flex:1;min-width:220px}
+  .code-applied b{color:#b7e4b7}
+  .code-check{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+    border-radius:50%;background:var(--ok);color:#0f1f0f;font-weight:900;flex:none}
+  .code-remove{background:none;border:1px solid var(--line);color:var(--text);border-radius:9px;
+    padding:9px 16px;min-height:42px;font-size:14px;font-weight:700}
+  .code-note{flex-basis:100%;margin:0;color:var(--dim);font-size:13px;line-height:1.6}
+  .badge.code{background:#14532d;color:#b7e4b7}
+
   header{padding:22px 0 6px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .brand{font-size:13px;letter-spacing:.22em;color:var(--dim);font-weight:700}
   .brand b{color:var(--text)}
@@ -224,6 +249,18 @@
 
 <div class="wrap">
 
+  <section class="codebox" id="codeBox" aria-label="할인코드">
+    <form id="codeForm" novalidate>
+      <label class="code-label" for="codeInput">할인코드가 있으신가요?</label>
+      <div class="code-row">
+        <input id="codeInput" type="text" placeholder="할인코드 입력" autocomplete="off"
+          autocapitalize="characters" spellcheck="false" />
+        <button type="submit" class="code-apply">적용</button>
+      </div>
+      <p class="code-msg" id="codeMsg" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
   <section class="setdeal" aria-label="세트 할인">
     <div class="setdeal-main">
       <span class="setdeal-tag">세트 30% 할인</span>
@@ -360,7 +397,7 @@ function saleState(p, now){
   return {price:price, off:p.price - price, rate:rate,
           endsAt:p.saleEndsAt || null, timed:!!p.saleEndsAt};
 }
-function effPrice(p){ var s = saleState(p); return s ? s.price : p.price; }
+function effPrice(p){ var s = effDiscount(p); return s ? s.price : p.price; }
 function fmtCountdown(ms){
   var sec = Math.max(0, Math.ceil(ms / 1000));
   var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
@@ -368,18 +405,21 @@ function fmtCountdown(ms){
   return pad(h) + ":" + pad(m) + ":" + pad(ss);
 }
 function priceHtml(p){
-  var s = saleState(p);
+  var s = effDiscount(p);
   if(!s) return '<span class="price">'+won(p.price)+'</span>';
   return '<span class="price sale"><s>'+won(p.price)+'</s><b>'+won(s.price)+'</b></span>';
 }
-function itemPriceHtml(p){
-  var s = saleState(p);
+/* covered=true면 세트·일괄구매 묶음 구성품이라 할인코드를 빼고 표시한다 */
+function itemPriceHtml(p, covered){
+  var s = covered ? saleState(p) : effDiscount(p);
   if(!s) return won(p.price);
   return '<s>'+won(p.price)+'</s><b>'+won(s.price)+'</b>';
 }
-function priceText(p){
-  var s = saleState(p);
+function priceText(p, covered){
+  var s = covered ? saleState(p) : effDiscount(p);
   if(!s) return won(p.price);
+  if(s.source === "code")
+    return won(s.price)+" (정상가 "+won(p.price)+" · 할인코드 "+appliedCode.code+" "+rateLabel(s.rate)+"% 할인)";
   return won(s.price)+" (정상가 "+won(p.price)+" · "+rateLabel(s.rate)+"% 할인)";
 }
 function fmtSaleEnd(ts){
@@ -396,6 +436,8 @@ function fmtSaleEnd(ts){
 function saleTimerHtml(p){
   var s = saleState(p);
   if(!s || !s.timed) return "";
+  var code = codeDiscount(p);
+  if(code && code.off > s.off) return ""; /* 코드 가격이 더 싸면 종료 안내를 숨긴다 */
   return '<div class="sale-timer" data-countdown="'+p.id+'">'+
     '<div class="sale-ends">타임세일 '+fmtSaleEnd(s.endsAt)+'까지</div>'+
     '<div class="sale-remain">남은 시간 <span data-remain>'+
@@ -405,13 +447,252 @@ function badgesHtml(p){
   var b = "";
   if(TOP1[p.id]) b += '<span class="badge top">'+TOP1[p.id]+'</span>';
   if(BEST10[p.id]) b += '<span class="badge best">BEST 10 · '+BEST10[p.id]+'위</span>';
-  var sale = saleState(p);
-  if(sale) b += '<span class="badge sale">'+(sale.timed ? "타임세일 " : "")+rateLabel(sale.rate)+'% 할인</span>';
+  var eff = effDiscount(p);
+  if(eff && eff.source === "code")
+    b += '<span class="badge code">할인코드 '+rateLabel(eff.rate)+'% 할인</span>';
+  else if(eff)
+    b += '<span class="badge sale">'+(eff.timed ? "타임세일 " : "")+rateLabel(eff.rate)+'% 할인</span>';
   if(p.cat==="bundle") b += '<span class="badge free">일괄 구매 시 무료</span>';
   if(p.renewed) b += '<span class="badge re">리뉴얼</span>';
   if(p.fix>0) b += '<span class="badge">fix '+p.fix+'종 무료</span>';
   return b;
 }
+/* ---------- 할인코드 ----------
+   shop-data.json의 codes 목록으로 검증한다. 코드는 개별 상품 가격에만
+   적용되고, 개별 할인·타임세일과 중복 적용되지 않는다(더 큰 할인 하나만).
+   세트·일괄구매 묶음 가격에는 적용되지 않는다. 적용한 코드는 브라우저
+   저장소에 보관해 새로고침해도 유지되며, 종료일시가 지나면 자동 해제된다. */
+var CODE_STORAGE_KEY = "sunfilm-discount-code-v1";
+var discountCodes = [];        /* shop-data.json에서 읽은 코드 목록 */
+var codesLoaded = false;
+var appliedCode = null;        /* {code, percent, startsAt, endsAt} */
+var codeExpiryTimer = null;
+var codesReadyResolve = null;
+var codesReady = new Promise(function(res){ codesReadyResolve = res; });
+function codeStorageGet(){
+  try{ return window.localStorage.getItem(CODE_STORAGE_KEY); }
+  catch(e){ try{ return window.sessionStorage.getItem(CODE_STORAGE_KEY); }catch(e2){ return null; } }
+}
+function codeStorageSet(v){
+  try{ window.localStorage.setItem(CODE_STORAGE_KEY, v); }
+  catch(e){ try{ window.sessionStorage.setItem(CODE_STORAGE_KEY, v); }catch(e2){} }
+}
+function codeStorageRemove(){
+  try{ window.localStorage.removeItem(CODE_STORAGE_KEY); }catch(e){}
+  try{ window.sessionStorage.removeItem(CODE_STORAGE_KEY); }catch(e){}
+}
+function normalizeCode(s){ return String(s || "").trim().toUpperCase(); }
+/* 새로고침해도 유지: 저장된 코드를 먼저 적용해 두고, shop-data.json을
+   읽은 뒤 목록과 대조해 유효하지 않으면 해제한다. */
+(function restoreAppliedCode(){
+  var raw = codeStorageGet();
+  if(!raw) return;
+  try{
+    var saved = JSON.parse(raw);
+    if(saved && saved.code && Number(saved.percent) > 0){
+      if(saved.endsAt && Date.now() >= saved.endsAt){ codeStorageRemove(); return; }
+      appliedCode = {code:String(saved.code), percent:Number(saved.percent),
+                     startsAt:saved.startsAt || null, endsAt:saved.endsAt || null};
+    }
+  }catch(e){ codeStorageRemove(); }
+})();
+function saveAppliedCode(){
+  if(appliedCode) codeStorageSet(JSON.stringify(appliedCode));
+  else codeStorageRemove();
+}
+function codeDiscount(p){
+  if(!appliedCode || p.cat === "bundle" || !(p.price > 0)) return null;
+  var price = Math.round(p.price * (100 - appliedCode.percent) / 100);
+  if(price >= p.price) return null;
+  return {price:price, off:p.price - price, rate:appliedCode.percent, source:"code"};
+}
+/* 개별 할인·타임세일과 코드 할인 중 더 큰 할인 하나만 적용한다 */
+function effDiscount(p){
+  var sale = saleState(p);
+  if(sale) sale.source = "sale";
+  var code = codeDiscount(p);
+  if(sale && code) return code.off > sale.off ? code : sale;
+  return code || sale;
+}
+function parseCodeTime(v, isEnd){
+  if(typeof v === "string"){
+    var m = v.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if(m) return isEnd ? new Date(+m[1], +m[2]-1, +m[3], 23, 59, 59, 999).getTime()
+                       : new Date(+m[1], +m[2]-1, +m[3]).getTime();
+  }
+  return parseSaleTime(v);
+}
+function codeEntryOf(entry, keyName){
+  if(!entry || typeof entry !== "object") return null;
+  var code = entry.code || entry.couponCode || entry.promoCode ||
+             entry.discountCode || keyName || entry.name;
+  if(!code) return null;
+  var percent = parsePercent(pickField(entry, PCT_FIELDS.concat(["value"])));
+  var activeRaw = pickField(entry,
+    ["active","enabled","isActive","is_active","useYn","usable"]);
+  var active = true;
+  if(activeRaw !== undefined)
+    active = !(activeRaw === false || activeRaw === 0 ||
+      /^(false|no|n|inactive|disabled|expired|off)$/i.test(String(activeRaw).trim()));
+  if(entry.status !== undefined &&
+     /^(inactive|disabled|expired|off|stopped)$/i.test(String(entry.status).trim()))
+    active = false;
+  var startRaw = pickField(entry, ["startsAt","startAt","validFrom","startDate",
+    "beginAt","beginsAt","시작일시","시작일","시작시간"]);
+  var endRaw = pickField(entry, ["endsAt","endAt","validUntil","expiresAt","expiryAt",
+    "endDate","expireAt","until","종료일시","종료일","종료시간","만료일시"]);
+  return {code:String(code).trim(), percent:percent, active:active,
+          startsAt:startRaw !== undefined ? parseCodeTime(startRaw, false) : null,
+          endsAt:endRaw !== undefined ? parseCodeTime(endRaw, true) : null};
+}
+function extractCodes(data){
+  if(!data || typeof data !== "object" || Array.isArray(data)) return null;
+  var raw = data.codes || data.discountCodes || data.coupons || data.promoCodes;
+  if(raw === undefined) return null;
+  var list = [];
+  if(Array.isArray(raw)){
+    raw.forEach(function(e){ var c = codeEntryOf(e); if(c) list.push(c); });
+  } else if(raw && typeof raw === "object"){
+    Object.keys(raw).forEach(function(k){
+      var v = raw[k];
+      var c = (v && typeof v === "object") ? codeEntryOf(v, k)
+                                           : codeEntryOf({percent:v}, k);
+      if(c) list.push(c);
+    });
+  }
+  return list;
+}
+/* 없는 코드, 비활성 코드, 유효기간 밖 코드는 null (사용할 수 없음) */
+function findValidCode(raw, now){
+  now = now || Date.now();
+  var target = normalizeCode(raw);
+  for(var i = 0; i < discountCodes.length; i++){
+    var c = discountCodes[i];
+    if(normalizeCode(c.code) !== target) continue;
+    if(!c.active || !(c.percent > 0)) return null;
+    if(c.startsAt && now < c.startsAt) return null;
+    if(c.endsAt && now >= c.endsAt) return null;  /* 종료일시가 지나면 자동 만료 */
+    return c;
+  }
+  return null;
+}
+function refreshDetailIfOpen(){
+  if(currentDetailId !== null && currentDetailId !== undefined &&
+     document.getElementById("detailOv").classList.contains("open"))
+    openDetail(currentDetailId);
+}
+function clearAppliedCode(){
+  appliedCode = null;
+  saveAppliedCode();
+  if(codeExpiryTimer){ clearTimeout(codeExpiryTimer); codeExpiryTimer = null; }
+}
+function expireAppliedCode(){
+  if(!appliedCode) return;
+  clearAppliedCode();
+  renderCodeBox();
+  renderAll();
+  refreshDetailIfOpen();
+  toast("할인코드가 만료되어 해제됐어요");
+}
+function scheduleCodeExpiry(){
+  if(codeExpiryTimer) clearTimeout(codeExpiryTimer);
+  codeExpiryTimer = null;
+  if(!appliedCode || !appliedCode.endsAt) return;
+  var ms = appliedCode.endsAt - Date.now();
+  if(ms <= 0){ expireAppliedCode(); return; }
+  codeExpiryTimer = setTimeout(function(){
+    if(appliedCode && appliedCode.endsAt && Date.now() >= appliedCode.endsAt)
+      expireAppliedCode();
+    else scheduleCodeExpiry();
+  }, Math.min(ms, 2147483647));
+}
+function setCodeMsg(msg, isError){
+  var el = document.getElementById("codeMsg");
+  if(!el) return;
+  el.textContent = msg || "";
+  el.className = "code-msg" + (msg ? " show" : "") + (isError ? " error" : "");
+}
+function renderCodeBox(){
+  var box = document.getElementById("codeBox");
+  if(!box) return;
+  if(appliedCode){
+    box.className = "codebox applied";
+    box.innerHTML =
+      '<div class="code-applied"><span class="code-check" aria-hidden="true">✓</span>'+
+      '<span>할인코드 적용됨: <b>'+esc(appliedCode.code)+'</b> (추가 '+
+        rateLabel(appliedCode.percent)+'% 할인)</span></div>'+
+      '<button type="button" class="code-remove" id="codeRemove">해제</button>'+
+      '<p class="code-note">개별 상품 가격에 적용돼요. 세트·일괄구매 묶음 가격에는 '+
+      '적용되지 않고, 개별 할인·타임세일과는 중복 적용 없이 더 큰 할인만 적용돼요.</p>';
+  } else {
+    box.className = "codebox";
+    box.innerHTML =
+      '<form id="codeForm" novalidate>'+
+      '<label class="code-label" for="codeInput">할인코드가 있으신가요?</label>'+
+      '<div class="code-row">'+
+      '<input id="codeInput" type="text" placeholder="할인코드 입력" autocomplete="off" '+
+        'autocapitalize="characters" spellcheck="false" />'+
+      '<button type="submit" class="code-apply">적용</button></div>'+
+      '<p class="code-msg" id="codeMsg" role="status" aria-live="polite"></p></form>';
+  }
+}
+function initCodeBox(){
+  var box = document.getElementById("codeBox");
+  if(!box) return;
+  box.addEventListener("submit", function(e){
+    e.preventDefault();
+    var input = document.getElementById("codeInput");
+    var raw = input ? input.value.trim() : "";
+    if(!raw){ setCodeMsg("할인코드를 입력해주세요.", true); if(input) input.focus(); return; }
+    if(!codesLoaded) setCodeMsg("할인코드를 확인하고 있어요…", false);
+    codesReady.then(function(){
+      var found = findValidCode(raw);
+      if(!found){ setCodeMsg("사용할 수 없는 코드입니다", true); return; }
+      appliedCode = {code:found.code, percent:found.percent,
+                     startsAt:found.startsAt, endsAt:found.endsAt};
+      saveAppliedCode();
+      scheduleCodeExpiry();
+      renderCodeBox();
+      renderAll();
+      refreshDetailIfOpen();
+      toast("할인코드가 적용됐어요 · 추가 "+rateLabel(found.percent)+"% 할인");
+    });
+  });
+  box.addEventListener("click", function(e){
+    if(e.target.closest("#codeRemove")){
+      clearAppliedCode();
+      renderCodeBox();
+      renderAll();
+      refreshDetailIfOpen();
+      toast("할인코드를 해제했어요");
+    }
+  });
+}
+/* shop-data.json을 읽은 뒤 코드 목록을 반영하고, 저장돼 있던 코드를
+   다시 검증한다. 유효하지 않으면 해제한다. 가격 변화 여부를 돌려준다. */
+function syncCodesFromShopData(data){
+  var before = appliedCode ? JSON.stringify(appliedCode) : "";
+  discountCodes = extractCodes(data) || [];
+  codesLoaded = true;
+  if(appliedCode){
+    var found = findValidCode(appliedCode.code);
+    if(found){
+      appliedCode = {code:found.code, percent:found.percent,
+                     startsAt:found.startsAt, endsAt:found.endsAt};
+      saveAppliedCode();
+      scheduleCodeExpiry();
+      renderCodeBox();
+    } else {
+      var wasExpired = !!(appliedCode.endsAt && Date.now() >= appliedCode.endsAt);
+      clearAppliedCode();
+      renderCodeBox();
+      toast(wasExpired ? "할인코드가 만료되어 해제됐어요"
+                       : "적용된 할인코드를 더 이상 사용할 수 없어 해제했어요");
+    }
+  }
+  return before !== (appliedCode ? JSON.stringify(appliedCode) : "");
+}
+
 var cart = {};           // id -> true
 var activeCat = "all";
 var query = "";
@@ -424,9 +705,26 @@ function cartIds(){ return Object.keys(cart).map(Number); }
 function countIn(cat){ return idsIn(cat).filter(function(id){return cart[id];}).length; }
 function allIn(cat){ var a=idsIn(cat); return a.length>0 && a.every(function(id){return cart[id];}); }
 
+/* 세트·일괄구매 묶음으로 담긴 상품인지 (묶음 가격에는 코드 미적용) */
+function groupCoverage(){
+  var setN = SET_IDS.filter(function(id){ return cart[id]; }).length;
+  return {bundleAll:allIn("special") && allIn("season"),
+          setAll:setN === SET_IDS.length, setN:setN,
+          specialAll:allIn("special"),
+          canonAll:allIn("canon"), nikonAll:allIn("nikon")};
+}
+function isGroupCovered(p, cov){
+  if(cov.bundleAll && (p.cat === "special" || p.cat === "season")) return true;
+  if(cov.setAll && !cov.bundleAll && SET_IDS.indexOf(p.id) >= 0) return true;
+  if(cov.specialAll && !cov.setAll && !cov.bundleAll && p.cat === "special") return true;
+  if(cov.canonAll && p.cat === "canon") return true;
+  if(cov.nikonAll && p.cat === "nikon") return true;
+  return false;
+}
 function totals(){
+  var cov = groupCoverage();
   var sub=0, presetSub=0, specialSub=0, canonSub=0, nikonSub=0;
-  var dItem=0, itemN=0;
+  var dItem=0, itemN=0, dCode=0, codeN=0;
   var ind={special:0,season:0,canon:0,nikon:0,set:0,preset:0};
   cartIds().forEach(function(id){ var p=byId[id]; sub+=p.price;
     if(p.cat==="special"||p.cat==="season") presetSub+=p.price;
@@ -434,14 +732,23 @@ function totals(){
     if(p.cat==="canon") canonSub+=p.price;
     if(p.cat==="nikon") nikonSub+=p.price;
     var sale=saleState(p);
-    if(sale){ dItem+=sale.off; itemN++;
+    if(sale){
       if(ind[p.cat]!==undefined) ind[p.cat]+=sale.off;
       if(SET_IDS.indexOf(p.id)>=0) ind.set+=sale.off;
-      if(p.cat==="special"||p.cat==="season") ind.preset+=sale.off; } });
-  var bundleAll = allIn("special") && allIn("season");
-  var setN = SET_IDS.filter(function(id){return cart[id];}).length;
-  var setAll = setN === SET_IDS.length;
-  var specialAll = allIn("special");
+      if(p.cat==="special"||p.cat==="season") ind.preset+=sale.off; }
+    /* 할인코드는 개별 상품에만, 기존 할인과 중복 없이 더 큰 쪽만.
+       세트·일괄구매 묶음으로 담긴 상품에는 코드가 적용되지 않는다. */
+    if(isGroupCovered(p, cov)){
+      if(sale){ dItem+=sale.off; itemN++; }
+    } else {
+      var eff=effDiscount(p);
+      if(eff){
+        if(eff.source==="code"){ dCode+=eff.off; codeN++; }
+        else { dItem+=eff.off; itemN++; }
+      }
+    } });
+  var bundleAll = cov.bundleAll, setAll = cov.setAll, setN = cov.setN;
+  var specialAll = cov.specialAll;
   /* 일괄 할인은 개별 할인 위에 겹쳐 적용하지 않고, 일괄 할인액에 모자란 만큼만
      추가로 할인한다. 그래서 개별 할인이 있어도 세트 280,000원·전체 600,000원·
      스페셜 160,000원·캐논 104,000원·니콘 88,000원보다 비싸지지 않고,
@@ -450,12 +757,12 @@ function totals(){
   var dSet     = (!bundleAll && setAll) ? Math.max(0, SET_DISCOUNT - ind.set) : 0;
   var dSpecial = (!bundleAll && !setAll && specialAll)
                ? Math.max(0, Math.round(specialSub*0.2) - ind.special) : 0;
-  var dCanon   = allIn("canon") ? Math.max(0, Math.round(canonSub*0.2) - ind.canon) : 0;
-  var dNikon   = allIn("nikon") ? Math.max(0, Math.round(nikonSub*0.2) - ind.nikon) : 0;
-  var disc = dItem+dPreset+dSet+dSpecial+dCanon+dNikon;
+  var dCanon   = cov.canonAll ? Math.max(0, Math.round(canonSub*0.2) - ind.canon) : 0;
+  var dNikon   = cov.nikonAll ? Math.max(0, Math.round(nikonSub*0.2) - ind.nikon) : 0;
+  var disc = dItem+dCode+dPreset+dSet+dSpecial+dCanon+dNikon;
   return {sub:sub, disc:disc, total:sub-disc, bundleAll:bundleAll,
           setAll:setAll, setN:setN, specialAll:specialAll,
-          dItem:dItem, itemN:itemN,
+          dItem:dItem, itemN:itemN, dCode:dCode, codeN:codeN,
           dPreset:dPreset, dSet:dSet, dSpecial:dSpecial,
           dCanon:dCanon, dNikon:dNikon, n:cartIds().length};
 }
@@ -570,6 +877,7 @@ function openDetail(id){
   var p = byId[id]; if(!p) return;
   currentDetailId = id;
   var inCart = !!cart[p.id];
+  var eff = effDiscount(p);
   var fixLine = p.fix>0 ? '<p class="desc">이 프리셋의 파생 버전 fix '+p.fix+'종이 무료로 함께 제공돼요.</p>' : "";
   var bundleLine = p.cat==="bundle"
     ? '<p class="desc">스페셜+시즌 전체 140종을 일괄 구매하실 때만 무료로 포함되는 전용 프리셋이에요. 따로 구매하실 수는 없어요.</p>' : "";
@@ -579,8 +887,10 @@ function openDetail(id){
     '<h2>'+esc(p.name)+'</h2>'+
     (badgesHtml(p) ? '<div class="detail-badges">'+badgesHtml(p)+'</div>' : "")+
     '<p class="desc" style="margin:4px 0">'+esc(CAT_LABEL[p.cat])+
-      (p.cat==="bundle" ? "" : (saleState(p)
-        ? ' · <s class="was">'+won(p.price)+'</s> <b class="now">'+won(effPrice(p))+'</b> ('+rateLabel(saleState(p).rate)+'% 할인)'
+      (p.cat==="bundle" ? "" : (eff
+        ? ' · <s class="was">'+won(p.price)+'</s> <b class="now">'+won(eff.price)+'</b> ('+
+          (eff.source==="code" ? "할인코드 "+esc(appliedCode.code)+" " : "")+
+          rateLabel(eff.rate)+'% 할인)'
         : " · "+won(p.price)))+(p.renewed?" · 리뉴얼":"")+'</p>'+
     saleTimerHtml(p)+
     bundleLine+fixLine+
@@ -605,6 +915,8 @@ function renderCartBar(){
 function hintText(){
   var t = totals(), hints = [];
   var presetN = countIn("special")+countIn("season");
+  if(appliedCode && !t.dCode && t.n)
+    hints.push("할인코드 "+esc(appliedCode.code)+"가 적용 중이지만, 담긴 상품에는 세트·일괄구매 할인 또는 더 큰 개별 할인이 적용되어 코드 할인이 추가로 적용되지 않았어요.");
   if(t.bundleAll) hints.push("전체 140종 일괄 구매 60% 할인이 적용됐고, 일괄 구매자 전용 프리셋 10종이 무료로 포함돼요.");
   else if(presetN>0) hints.push("스페셜+시즌 140종 중 "+presetN+"종 담김 — 전부 담으면 일괄 구매 60% 할인(600,000원)과 전용 프리셋 10종 무료 포함이 적용돼요.");
   if(t.setAll && !t.bundleAll) hints.push("스페셜 올인+20세트 30종 30% 할인이 적용됐고, 포함된 프리셋의 fix도 함께 제공돼요.");
@@ -632,7 +944,7 @@ function renderCart(){
       .map(function(p){
         return '<div class="item"><span class="nm">'+esc(p.name)+
           (p.fix>0?' <span style="color:var(--amber2)">+ fix '+p.fix+'종</span>':"")+'</span>'+
-          '<span class="pr">'+itemPriceHtml(p)+'</span>'+
+          '<span class="pr">'+itemPriceHtml(p, true)+'</span>'+
           '<button type="button" data-remove="'+p.id+'" aria-label="'+esc(p.name)+' 빼기">빼기</button></div>';
       }).join("");
     rowsHtml.push('<div class="setitems"><details><summary>'+esc(summary)+'</summary>'+rows+'</details></div>');
@@ -667,6 +979,7 @@ function renderCart(){
   document.getElementById("cartHint").innerHTML = hintText();
   var rows = '<div class="r"><span>상품 합계 ('+t.n+'종)</span><span>'+won(t.sub)+'</span></div>';
   if(t.dItem)   rows += '<div class="r disc"><span>개별 할인 ('+t.itemN+'종)</span><span>−'+won(t.dItem)+'</span></div>';
+  if(t.dCode)   rows += '<div class="r disc"><span>할인코드 '+esc(appliedCode.code)+' ('+rateLabel(appliedCode.percent)+'% · '+t.codeN+'종)</span><span>−'+won(t.dCode)+'</span></div>';
   if(t.dPreset) rows += '<div class="r disc"><span>전체 140종 일괄 구매 60% 할인</span><span>−'+won(t.dPreset)+'</span></div>';
   if(t.dSet)    rows += '<div class="r disc"><span>스페셜 올인+20세트 30% 할인</span><span>−'+won(t.dSet)+'</span></div>';
   if(t.dSpecial) rows += '<div class="r disc"><span>스페셜 10종 일괄 구매 20% 할인</span><span>−'+won(t.dSpecial)+'</span></div>';
@@ -701,7 +1014,7 @@ function orderLines(){
     lines.push("- 스페셜 프리셋 올인+20세트 30종 (정상가 400,000원 · 30% 할인 세트)");
     SET_IDS.map(function(id){return byId[id];})
       .sort(function(a,b){ return PRODUCTS.indexOf(a)-PRODUCTS.indexOf(b); })
-      .forEach(function(p){ lines.push("  · ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
+      .forEach(function(p){ lines.push("  · ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p, true)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
     cartIds().map(function(id){return byId[id];})
       .filter(function(p){ return (p.cat==="special"||p.cat==="season") && SET_IDS.indexOf(p.id)<0; })
       .forEach(function(p){ lines.push("- ["+CAT_LABEL[p.cat]+"] "+p.name+" — "+priceText(p)+(p.fix>0?" (fix "+p.fix+"종 포함)":"")); });
@@ -728,6 +1041,8 @@ function orderText(){
   var out = ["안녕하세요, 프리셋 주문합니다.","","[주문 상품]"].concat(orderLines());
   out.push("", "상품 합계: "+won(t.sub));
   if(t.dItem)   out.push("개별 할인 ("+t.itemN+"종): −"+won(t.dItem));
+  if(appliedCode) out.push("할인코드 "+appliedCode.code+" ("+rateLabel(appliedCode.percent)+"% 할인): −"+won(t.dCode)+
+    (t.dCode ? "" : " (세트·일괄구매 상품에는 적용되지 않음)"));
   if(t.dPreset) out.push("전체 140종 일괄 구매 60% 할인: −"+won(t.dPreset));
   if(t.dSet)    out.push("스페셜 올인+20세트 30% 할인: −"+won(t.dSet));
   if(t.dSpecial) out.push("스페셜 10종 일괄 구매 20% 할인: −"+won(t.dSpecial));
@@ -846,6 +1161,13 @@ function resetOrder(){
 document.getElementById("buyNow").addEventListener("click", function(){
   if(orderSending) return;
   if(orderDone){ resetOrder(); return; } /* 접수 완료 버튼을 누르면 구매하기 창이 닫힌다 */
+  if(appliedCode && appliedCode.endsAt && Date.now() >= appliedCode.endsAt){
+    expireAppliedCode();
+    var errEl = document.getElementById("err");
+    errEl.textContent = "할인코드가 만료되어 해제됐어요. 바뀐 입금 금액을 확인하고 다시 눌러주세요.";
+    errEl.style.display = "block";
+    return;
+  }
   if(!validate()) return;
   var btn = document.getElementById("buyNow");
   var err = document.getElementById("err");
@@ -857,18 +1179,21 @@ document.getElementById("buyNow").addEventListener("click", function(){
   btn.disabled = true;
   btn.textContent = "주문 접수 중…";
   err.style.display = "none";
+  var payload = {
+    _subject: subject,
+    _replyto: email,
+    _template: "table",
+    "입금자명": dep,
+    "파일 받을 이메일": email,
+    "입금 금액": won(t.total),
+    "주문 내용": orderText()
+  };
+  if(appliedCode)
+    payload["할인코드"] = appliedCode.code+" ("+rateLabel(appliedCode.percent)+"% 할인 · −"+won(t.dCode)+")";
   fetch("https://formsubmit.co/ajax/"+encodeURIComponent(SELLER_EMAIL), {
     method: "POST",
     headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({
-      _subject: subject,
-      _replyto: email,
-      _template: "table",
-      "입금자명": dep,
-      "파일 받을 이메일": email,
-      "입금 금액": won(t.total),
-      "주문 내용": orderText()
-    })
+    body: JSON.stringify(payload)
   }).then(function(res){
     return res.json().catch(function(){ return {}; }).then(function(data){
       if(!res.ok || String(data.success) !== "true") throw new Error("submit failed");
@@ -909,6 +1234,12 @@ document.addEventListener("keydown", function(e){
                     "saleEndsAt":"2026-12-12T23:59:59+09:00"}, ...]}
    discountNoticeTitle/discountNoticeUrl이 없으면 공지 바는 페이지 안에
    적혀 있는 글자와 링크를 그대로 보여준다.
+   할인코드는 codes 목록으로 검증한다:
+     "codes":[{"code":"SUN10","discountPercent":10,"active":true,
+                "startsAt":"2026-12-11T00:00:00+09:00",
+                "endsAt":"2026-12-31T23:59:59+09:00"}]
+   없는 코드·비활성(active:false) 코드·유효기간(시작~종료) 밖 코드는
+   적용되지 않고, 종료일시가 지나면 자동으로 만료된다.
    discountPercent가 0이거나 saleEndsAt이 지나면 원래 가격으로 돌아간다.
    {"1":3, ...} 같은 id→fix 개수 형식과 이름 기준 형식도 함께 받아들인다. */
 function fixCountOf(v){
@@ -1183,7 +1514,12 @@ function startSaleTimer(){
   }, 1000);
 }
 function loadShopData(){
-  if(!window.fetch){ startSaleTimer(); return; }
+  if(!window.fetch){
+    codesLoaded = true;
+    if(codesReadyResolve) codesReadyResolve();
+    startSaleTimer();
+    return;
+  }
   fetch("shop-data.json?t=" + Date.now(), {
     cache: "no-store",
     headers: { "Accept": "application/json" }
@@ -1192,17 +1528,19 @@ function loadShopData(){
     return res.json();
   }).then(function(data){
     applyDiscountNotice(data);
+    var codeChanged = syncCodesFromShopData(data);
     var changed = applyShopData(data);
+    if(codesReadyResolve) codesReadyResolve();
     startSaleTimer();
-    if(!changed) return;
+    if(!changed && !codeChanged) return;
     renderAll();
-    if(currentDetailId !== null &&
-       document.getElementById("detailOv").classList.contains("open")){
-      openDetail(currentDetailId);
-    }
+    refreshDetailIfOpen();
     refreshCountdowns();
   }).catch(function(){
-    /* shop-data.json이 없거나 읽기에 실패하면 페이지 안의 값을 그대로 둔다 */
+    /* shop-data.json이 없거나 읽기에 실패하면 페이지 안의 값을 그대로 둔다.
+       저장된 할인코드는 그대로 두고, 새 코드는 검증할 수 없어 적용되지 않는다. */
+    codesLoaded = true;
+    if(codesReadyResolve) codesReadyResolve();
     startSaleTimer();
   });
 }
@@ -1216,6 +1554,9 @@ PRODUCTS.forEach(function(p){
     if(d.start !== undefined) p.saleStartsAt = d.start;
   }
 });
+renderCodeBox();
+initCodeBox();
+scheduleCodeExpiry();
 renderAll();
 startSaleTimer();
 loadShopData();
