@@ -77,6 +77,7 @@
   .cp-count{flex:none;font-size:clamp(34px,9vw,44px);font-weight:900;line-height:1;
     font-variant-numeric:tabular-nums;white-space:nowrap}
   .cp-count .cp-unit{font-size:.5em;font-weight:800;margin-left:2px}
+  .cp-count .cp-prefix{margin-left:0;margin-right:7px}
   .code-progress.pending .cp-count{color:var(--amber2)}
   .code-progress.met .cp-count{color:#b7e4b7}
   .code-progress.waiting .cp-count{color:var(--amber2)}
@@ -665,27 +666,36 @@ function codeProgressTexts(s){
   if(!s.itemsMet)
     return {title:s.need+"개 이상 할인 적용",
             status:"할인 미적용 · "+scopePrefix+s.remain+"개 부족"};
+  /* 개수 도달 후에는 분수·"N개 충족" 문구를 빼고 적용 개수만 계속
+     늘려 보여준다 (최소 개수가 상한처럼 보이지 않게) */
   if(s.orderMet)
-    return {title:s.need+"개 충족 — 할인 적용 중",
-            status:"적용 대상 "+s.count+"개 담김"};
-  return {title:s.need+"개 충족",
-          status:"개수 조건 충족"};
+    return {title:"할인 적용 중!", status:""};
+  return {title:"개수 조건 충족",
+          status:"최소 주문 금액 미달 · 할인 미적용"};
 }
 function codeProgressCountHtml(s){
-  return s.count+"/"+s.need+'<span class="cp-unit">개</span>';
+  if(!s.itemsMet)
+    return s.count+"/"+s.need+'<span class="cp-unit">개</span>';
+  if(s.orderMet)
+    return '<span class="cp-unit cp-prefix">적용</span>'+s.count+
+      '<span class="cp-unit">개</span>';
+  return s.count+'<span class="cp-unit">개</span>';
 }
 /* 코드 박스 안 큰 진행 배너 */
 function codeProgressHtml(s){
   if(!s) return "";
   var t = codeProgressTexts(s);
+  var met = s.itemsMet && s.orderMet;
   return '<div class="code-progress '+codeProgressVariant(s)+'" role="status" aria-live="polite">'+
     '<div class="cp-row"><div class="cp-text">'+
     '<div class="cp-title">'+esc(t.title)+'</div>'+
-    '<div class="cp-status">'+esc(t.status)+'</div></div>'+
+    (t.status ? '<div class="cp-status">'+esc(t.status)+'</div>' : '')+
+    '</div>'+
     '<div class="cp-count">'+codeProgressCountHtml(s)+'</div></div>'+
-    '<div class="cp-bar" aria-hidden="true"><span style="width:'+s.pct+'%"></span></div>'+
+    /* 할인 적용 중에는 꽉 찬 진행 바도 빼서 상한처럼 보이지 않게 한다 */
+    (met ? '' : '<div class="cp-bar" aria-hidden="true"><span style="width:'+s.pct+'%"></span></div>')+
     '<div class="cp-scope">적용 대상 상품 기준: '+esc(codeScopeLabel() || "없음")+
-      ' · 현재 '+s.count+'개 담김</div></div>';
+      (s.itemsMet ? '' : ' · 현재 '+s.count+'개 담김')+'</div></div>';
 }
 /* 구매 창처럼 자리가 고정된 배너를 현재 상태로 다시 그린다 */
 function paintCodeProgress(rootId, extraClass){
@@ -697,9 +707,14 @@ function paintCodeProgress(rootId, extraClass){
   root.hidden = false;
   root.className = "code-progress "+codeProgressVariant(s)+(extraClass ? " "+extraClass : "");
   root.querySelector(".cp-title").textContent = t.title;
-  root.querySelector(".cp-status").textContent = t.status;
+  var statusEl = root.querySelector(".cp-status");
+  statusEl.textContent = t.status;
+  statusEl.style.display = t.status ? "" : "none";
   root.querySelector(".cp-count").innerHTML = codeProgressCountHtml(s);
-  root.querySelector(".cp-bar span").style.width = s.pct+"%";
+  var bar = root.querySelector(".cp-bar");
+  var met = s.itemsMet && s.orderMet;
+  bar.style.display = met ? "none" : "";
+  if(!met) bar.querySelector("span").style.width = s.pct+"%";
 }
 function codeLimitLabel(){
   if(!appliedCode) return "";
@@ -1421,10 +1436,14 @@ function toggle(id){
   var p = byId[id];
   var msg = cart[id] ? p.name+" 담음" : p.name+" 제외";
   var progress = codeProgressState();
-  if(progress)
-    msg += " · 할인코드 "+progress.count+"/"+progress.need+"개"+
-      (progress.itemsMet && progress.orderMet ? " 충족 · 할인 적용 중"
-        : progress.itemsMet ? " 충족" : " · 할인 미적용");
+  if(progress){
+    if(progress.itemsMet && progress.orderMet)
+      msg += " · 할인 적용 중! · 적용 "+progress.count+"개";
+    else if(progress.itemsMet)
+      msg += " · 할인 미적용 (최소 주문 금액 미달)";
+    else
+      msg += " · 할인코드 "+progress.count+"/"+progress.need+"개 · 할인 미적용";
+  }
   toast(msg);
   if(document.getElementById("detailOv").classList.contains("open")) openDetail(id);
 }
