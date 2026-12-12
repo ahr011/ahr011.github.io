@@ -317,7 +317,8 @@
   .bank .acct{font-size:17px;font-weight:800;letter-spacing:.02em}
   .copy{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;
     padding:9px 14px;min-height:40px;font-size:14px;font-weight:700}
-  .err{color:#ff9c8a;font-size:14px;margin:12px 0 0;display:none}
+  .err{color:#ff9c8a;font-size:14px;line-height:1.65;margin:12px 0 0;display:none}
+  .err a{color:inherit;font-weight:800;text-underline-offset:3px}
   .order{width:100%;margin-top:16px;background:var(--amber);color:#241703;border:0;border-radius:12px;
     padding:16px;min-height:54px;font-size:16.5px;font-weight:800}
   .subbtn{width:100%;margin-top:9px;background:none;border:1px solid var(--line);color:var(--dim);
@@ -1946,6 +1947,7 @@ document.getElementById("noticeConfirm").addEventListener("click", function(){
   submitOrder();
 });
 function submitOrder(){
+  if(orderSending) return; /* 접수 중 중복 제출 방지. 자동 재시도 없음(중복 주문 위험) */
   var btn = document.getElementById("buyNow");
   var err = document.getElementById("err");
   var t = totals();
@@ -1955,7 +1957,7 @@ function submitOrder(){
   var subject = "[프리셋 주문] "+dep+"님 · "+t.n+"종 · "+won(t.total);
   orderSending = true;
   btn.disabled = true;
-  btn.textContent = "주문 접수 중…";
+  btn.textContent = "접수 중 · 최대 1분 소요";
   err.style.display = "none";
   var payload = {
     _subject: subject,
@@ -2000,7 +2002,11 @@ function submitOrder(){
     toast(freeOrder ? "주문 접수 완료 · 이메일로 파일 발송"
                     : "주문 접수 완료 · 입금 확인 후 파일 발송");
   }).catch(function(){
-    err.textContent = "주문 접수 실패. 인터넷 연결 확인 후 다시 시도. 계속 안 되면 "+SELLER_EMAIL+"으로 문의.";
+    /* 응답만 실패하고 주문은 실제로 접수됐을 수 있다. 바로 재주문하면 중복 주문이 될 수 있어 재시도를 권하지 않는다. */
+    err.innerHTML = "접수 확인 실패. 주문은 실제로 접수됐을 수 있음.<br>"+
+      "먼저 입력한 메일함 확인. 30분 지나도 메일 없으면 "+
+      '<a href="https://open.kakao.com/o/szand1Eh" target="_blank" rel="noopener">문의하기(오픈카톡)</a>로 연락.<br>'+
+      "바로 다시 주문하면 중복 주문 가능.";
     err.style.display = "block";
     btn.disabled = false;
     btn.textContent = freeOrder ? "무료로 받기" : "구매하기";
