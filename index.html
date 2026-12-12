@@ -507,13 +507,19 @@ var SET_PRICE = 400000, SET_DISCOUNT = 120000; /* 30% */
    8 리코GR(031_ricoh gr), 9 클리어 필름형(027_clear film), 10 가을시네마(021_autumn cinema),
    11–20위는 상품 id→순위 맵 참조(20위 동률 2종). */
 var ALLTIME_BEST20 = {7:1, 4:2, 3:3, 47:4, 41:5, 140:6, 48:7, 123:8, 107:9, 104:10, 42:11, 2:12, 54:13, 44:14, 102:15, 46:16, 33:17, 83:18, 85:19, 70:20, 80:20};
-/* 역대판매 1위: 캐논 인물 012 올인 / 니콘 Classic Negative.
-   프리셋 1위(올드스냅필름)는 BEST 20 뱃지의 1위 표시로 대신한다. */
-var ALLTIME_TOP1 = {148:true, 166:true};
+/* 역대판매 5위까지: 캐논·니콘은 프리셋과 별개로 각 브랜드 안에서 순위를 매긴다
+   (동률은 같은 순위). 프리셋 순위는 위 BEST 20 뱃지로 표시한다.
+   캐논 {148:1, 156:2, 155:3, 150:4, 157:5}
+   니콘 {166:1, 167:2, 170:3, 164:4, 165:5, 163:5, 162:5, 169:5, 168:5} */
+var ALLTIME_CANON_NIKON = {148:1, 156:2, 155:3, 150:4, 157:5,
+  166:1, 167:2, 170:3, 164:4, 165:5, 163:5, 162:5, 169:5, 168:5};
 /* 최근 인기 BEST 20 (프리셋, 동률 포함 21종) */
 var RECENT_BEST20 = {6:1, 7:1, 3:3, 4:4, 8:5, 107:6, 47:7, 17:8, 9:9, 2:10, 5:10, 20:10, 33:10, 10:14, 29:14, 48:14, 1:17, 14:18, 41:18, 85:18, 123:18};
-/* 최근 인기 1위: 캐논 / 니콘. 프리셋 공동 1위는 BEST 20 뱃지의 1위 표시로 대신한다. */
-var RECENT_TOP1 = {155:true, 166:true};
+/* 최근 인기 5위까지: 캐논·니콘 별도 순위(동률은 같은 순위).
+   캐논 {155:1, 148:2, 150:3, 157:4, 151:4, 149:4}
+   니콘 {166:1, 167:2, 170:3, 164:4, 165:5, 163:5, 162:5, 169:5, 168:5} */
+var RECENT_CANON_NIKON = {155:1, 148:2, 150:3, 157:4, 151:4, 149:4,
+  166:1, 167:2, 170:3, 164:4, 165:5, 163:5, 162:5, 169:5, 168:5};
 /* ---------- 개별 할인 · 타임세일 ----------
    할인율(discountPercent)과 타임세일 종료 시간(saleEndsAt)은 shop-data.json에서 읽어온다.
    종료 시간이 지나면 자동으로 원래 가격으로 돌아간다. */
@@ -603,9 +609,9 @@ function saleTimerHtml(p){
 function badgesHtml(p){
   var b = "";
   if(ALLTIME_BEST20[p.id]) b += '<span class="badge alltime">역대판매 '+ALLTIME_BEST20[p.id]+'위</span>';
-  if(ALLTIME_TOP1[p.id]) b += '<span class="badge alltime">역대판매 1위</span>';
+  if(ALLTIME_CANON_NIKON[p.id]) b += '<span class="badge alltime">역대판매 '+ALLTIME_CANON_NIKON[p.id]+'위</span>';
   if(RECENT_BEST20[p.id]) b += '<span class="badge recent">최근 인기 '+RECENT_BEST20[p.id]+'위</span>';
-  if(RECENT_TOP1[p.id]) b += '<span class="badge recent">최근 인기 1위</span>';
+  if(RECENT_CANON_NIKON[p.id]) b += '<span class="badge recent">최근 인기 '+RECENT_CANON_NIKON[p.id]+'위</span>';
   var eff = effDiscount(p);
   if(eff && eff.source === "code")
     b += '<span class="badge code">할인코드 '+rateLabel(eff.rate)+'% 할인</span>';
@@ -1307,10 +1313,19 @@ function visible(){
     return true;
   });
   if(sortByPopular){
-    /* 2025–2026 판매량(sales2526, 없으면 0) 내림차순.
-       판매량이 같거나 0인 상품은 원래 기본 순서를 그대로 유지한다. */
+    /* 인기순: 프리셋(스페셜+시즌)을 먼저, 캐논 픽쳐스타일·니콘 픽쳐컨트롤은
+       그 다음, 일괄 구매자 전용 등 나머지는 맨 뒤에 배치한다.
+       각 그룹 안에서는 2025–2026 판매량(sales2526, 없으면 0) 내림차순이고,
+       판매량이 같거나 0/없음인 상품은 그룹 뒤쪽에 원래 기본 순서대로 둔다. */
+    function popularGroup(p){
+      if(p.cat==="special" || p.cat==="season") return 0;
+      if(p.cat==="canon" || p.cat==="nikon") return 1;
+      return 2;
+    }
     out = out.map(function(p,i){ return {p:p, i:i}; })
       .sort(function(a,b){
+        var g = popularGroup(a.p) - popularGroup(b.p);
+        if(g !== 0) return g;
         var d = (Number(b.p.sales2526)||0) - (Number(a.p.sales2526)||0);
         return d !== 0 ? d : a.i - b.i;
       })
