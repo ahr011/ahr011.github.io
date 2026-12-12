@@ -502,16 +502,17 @@ var SET_PRICE = 400000, SET_DISCOUNT = 120000; /* 30% */
 /* 판매 순위 뱃지는 두 기준으로 나눠 표시한다.
    역대판매(금색): 2017–2026 역대 판매 순위.
    최근 인기(주황/빨강): 2025–2026 판매 순위(동률은 같은 순위). */
-/* 역대판매 BEST 10 (프리셋): 1 올드스냅필름, 2 히데아키, 3 맑은겨울, 4 인물스냅-3,
+/* 역대판매 BEST 20 (프리셋, 동률 포함 21종): 1 올드스냅필름, 2 히데아키, 3 맑은겨울, 4 인물스냅-3,
    5 Sunfilm_My original signature, 6 시네마톤(011_CINEMA), 7 인물스냅-2 올인,
-   8 리코GR(031_ricoh gr), 9 클리어 필름형(027_clear film), 10 가을시네마(021_autumn cinema) */
-var ALLTIME_BEST10 = {7:1, 4:2, 3:3, 47:4, 41:5, 140:6, 48:7, 123:8, 107:9, 104:10};
+   8 리코GR(031_ricoh gr), 9 클리어 필름형(027_clear film), 10 가을시네마(021_autumn cinema),
+   11–20위는 상품 id→순위 맵 참조(20위 동률 2종). */
+var ALLTIME_BEST20 = {7:1, 4:2, 3:3, 47:4, 41:5, 140:6, 48:7, 123:8, 107:9, 104:10, 42:11, 2:12, 54:13, 44:14, 102:15, 46:16, 33:17, 83:18, 85:19, 70:20, 80:20};
 /* 역대판매 1위: 캐논 인물 012 올인 / 니콘 Classic Negative.
-   프리셋 1위(올드스냅필름)는 BEST 10 뱃지의 1위 표시로 대신한다. */
+   프리셋 1위(올드스냅필름)는 BEST 20 뱃지의 1위 표시로 대신한다. */
 var ALLTIME_TOP1 = {148:true, 166:true};
-/* 최근 인기 BEST 10 (프리셋, 동률 포함 13종) */
-var RECENT_BEST10 = {6:1, 7:1, 3:3, 4:4, 8:5, 107:6, 47:7, 17:8, 9:9, 2:10, 5:10, 20:10, 33:10};
-/* 최근 인기 1위: 캐논 / 니콘. 프리셋 공동 1위는 BEST 10 뱃지의 1위 표시로 대신한다. */
+/* 최근 인기 BEST 20 (프리셋, 동률 포함 21종) */
+var RECENT_BEST20 = {6:1, 7:1, 3:3, 4:4, 8:5, 107:6, 47:7, 17:8, 9:9, 2:10, 5:10, 20:10, 33:10, 10:14, 29:14, 48:14, 1:17, 14:18, 41:18, 85:18, 123:18};
+/* 최근 인기 1위: 캐논 / 니콘. 프리셋 공동 1위는 BEST 20 뱃지의 1위 표시로 대신한다. */
 var RECENT_TOP1 = {155:true, 166:true};
 /* ---------- 개별 할인 · 타임세일 ----------
    할인율(discountPercent)과 타임세일 종료 시간(saleEndsAt)은 shop-data.json에서 읽어온다.
@@ -601,9 +602,9 @@ function saleTimerHtml(p){
 }
 function badgesHtml(p){
   var b = "";
-  if(ALLTIME_BEST10[p.id]) b += '<span class="badge alltime">역대판매 BEST 10 · '+ALLTIME_BEST10[p.id]+'위</span>';
+  if(ALLTIME_BEST20[p.id]) b += '<span class="badge alltime">역대판매 '+ALLTIME_BEST20[p.id]+'위</span>';
   if(ALLTIME_TOP1[p.id]) b += '<span class="badge alltime">역대판매 1위</span>';
-  if(RECENT_BEST10[p.id]) b += '<span class="badge recent">최근 인기 BEST 10 · '+RECENT_BEST10[p.id]+'위</span>';
+  if(RECENT_BEST20[p.id]) b += '<span class="badge recent">최근 인기 '+RECENT_BEST20[p.id]+'위</span>';
   if(RECENT_TOP1[p.id]) b += '<span class="badge recent">최근 인기 1위</span>';
   var eff = effDiscount(p);
   if(eff && eff.source === "code")
