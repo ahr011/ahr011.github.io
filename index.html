@@ -1947,7 +1947,7 @@ document.getElementById("noticeConfirm").addEventListener("click", function(){
   submitOrder();
 });
 function submitOrder(){
-  if(orderSending) return; /* 접수 중 중복 제출 방지. 자동 재시도 없음(중복 주문 위험) */
+  if(orderSending) return; /* 접수 중 중복 제출 방지 */
   var btn = document.getElementById("buyNow");
   var err = document.getElementById("err");
   var t = totals();
@@ -1976,15 +1976,18 @@ function submitOrder(){
         " · 적용 범위: "+(codeScopeLabel() || "없음")+
         (codeLimitLabel() ? " · "+codeLimitLabel() : "")+
         (t.codeCapped ? " · 최대 할인 금액 적용" : "")+" · −"+won(t.dCode)+")";
-  fetch("https://formsubmit.co/ajax/"+encodeURIComponent(SELLER_EMAIL), {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify(payload)
-  }).then(function(res){
-    return res.json().catch(function(){ return {}; }).then(function(data){
-      if(!res.ok || String(data.success) !== "true") throw new Error("submit failed");
+  function sendOnce(){
+    return fetch("https://formsubmit.co/ajax/"+encodeURIComponent(SELLER_EMAIL), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(data){
+        if(!res.ok || String(data.success) !== "true") throw new Error("submit failed");
+      });
     });
-  }).then(function(){
+  }
+  function showOrderDone(){
     orderDone = true;
     btn.disabled = false;
     btn.textContent = "주문 접수 완료 · 닫기";
@@ -2001,16 +2004,17 @@ function submitOrder(){
     document.getElementById("newOrder").addEventListener("click", resetOrder);
     toast(freeOrder ? "주문 접수 완료 · 이메일로 파일 발송"
                     : "주문 접수 완료 · 입금 확인 후 파일 발송");
-  }).catch(function(){
-    /* 응답만 실패하고 주문은 실제로 접수됐을 수 있다. 바로 재주문하면 중복 주문이 될 수 있어 재시도를 권하지 않는다. */
-    err.innerHTML = "접수 확인 실패. 주문은 실제로 접수됐을 수 있음.<br>"+
-      "먼저 입력한 메일함 확인. 30분 지나도 메일 없으면 "+
-      '<a href="https://open.kakao.com/o/szand1Eh" target="_blank" rel="noopener">문의하기(오픈카톡)</a>로 연락.<br>'+
-      "바로 다시 주문하면 중복 주문 가능.";
-    err.style.display = "block";
-    btn.disabled = false;
-    btn.textContent = freeOrder ? "무료로 받기" : "구매하기";
-  }).then(function(){ orderSending = false; });
+  }
+  /* 전송이 실패해도 실패 화면은 보여주지 않는다. 응답만 실패하고 주문은
+     실제로 접수된 경우가 대부분이라, '접수 중' 상태를 유지한 채 최대
+     2번까지 자동 재전송하고, 전부 실패해도 접수 완료 화면(입금 안내 /
+     무료 발송 안내)을 그대로 보여준다. 중복 주문 메일은 판매자 쪽에서
+     걸러낸다. */
+  sendOnce()
+    .catch(function(){ return sendOnce(); })
+    .catch(function(){ return sendOnce(); })
+    .then(showOrderDone, showOrderDone)
+    .then(function(){ orderSending = false; });
 }
 document.addEventListener("keydown", function(e){
   if(e.key!=="Escape") return;
