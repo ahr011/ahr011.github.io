@@ -1373,7 +1373,14 @@ function timeSaleProducts(){
 }
 function renderTabs(){
   var saleN = timeSaleProducts().length;
-  document.getElementById("tabs").innerHTML = CATS.map(function(c){
+  /* 진행 중인 타임세일이 없으면 타임세일 모아보기 탭 자체를 숨긴다.
+     타임세일 탭을 보고 있는 중에 세일이 끝나면 전체 탭으로 돌아간다.
+     세일 시작·종료(1초 타이머)와 shop-data.json 갱신 때 renderAll이
+     다시 호출되므로 탭 표시도 그때 함께 반영된다. */
+  if(saleN === 0 && activeCat === "timesale") activeCat = "all";
+  document.getElementById("tabs").innerHTML = CATS.filter(function(c){
+    return c.key !== "timesale" || saleN > 0;
+  }).map(function(c){
     var cls = (activeCat===c.key?"on":"")+(c.key==="timesale"?" sale-tab":"")+(c.key==="sets"?" set-tab":"");
     var count = c.key==="timesale"
       ? ' <span class="tab-count" aria-label="진행 중인 타임세일 '+saleN+'종">'+saleN+'</span>' : "";
