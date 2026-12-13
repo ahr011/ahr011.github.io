@@ -7,6 +7,21 @@
 <link rel="icon" href="data:," />
 <title>SUN FILM 햇빛가리개 — 필름 프리셋</title>
 <meta name="description" content="스페셜 10종, 시즌 130종, 캐논 픽쳐스타일 13종, 니콘 픽쳐컨트롤 11종." />
+<!-- 사장님 본인 접속 제외: ?owner=1 로 한 번 들어오면 이 브라우저는 이후 조회수·GA 집계에서 빠짐 -->
+<script>
+(function(){
+  var isOwner = false;
+  try {
+    if (new URLSearchParams(window.location.search).get('owner') === '1') {
+      try { window.localStorage.setItem('sunfilm_owner', '1'); } catch (e) {}
+      isOwner = true;
+    }
+    if (!isOwner && window.localStorage.getItem('sunfilm_owner') === '1') isOwner = true;
+  } catch (e) {}
+  window.__sunfilmOwner = isOwner;
+  if (isOwner) window['ga-disable-G-JBBKGK8WDY'] = true;
+})();
+</script>
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-JBBKGK8WDY"></script>
 <script>
@@ -2465,7 +2480,27 @@ renderAll();
 startSaleTimer();
 loadShopData();
 </script>
-<!-- 방문 조회수 카운터: 페이지가 열릴 때마다 1 증가, 화면에는 보이지 않음 -->
-<img src="https://visitor-badge.laobi.icu/badge?page_id=ahr011.github.io" alt="" width="1" height="1" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true" onerror="this.remove()">
+<!-- 방문 조회수 카운터: 페이지가 열릴 때마다 1 증가, 화면에는 보이지 않음. 사장님 브라우저(sunfilm_owner=1)에서는 불러오지 않음 -->
+<script>
+(function(){
+  var isOwner = window.__sunfilmOwner === true;
+  if (!isOwner) {
+    try {
+      isOwner = new URLSearchParams(window.location.search).get('owner') === '1'
+        || window.localStorage.getItem('sunfilm_owner') === '1';
+    } catch (e) {}
+  }
+  if (isOwner) return;
+  var img = document.createElement('img');
+  img.src = 'https://visitor-badge.laobi.icu/badge?page_id=ahr011.github.io.v2';
+  img.alt = '';
+  img.width = 1;
+  img.height = 1;
+  img.setAttribute('aria-hidden', 'true');
+  img.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
+  img.onerror = function(){ img.remove(); };
+  document.body.appendChild(img);
+})();
+</script>
 </body>
 </html>
