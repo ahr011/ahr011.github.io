@@ -353,6 +353,12 @@
   .success.show{display:block}
   .success .st{font-size:17px;font-weight:800;color:#b7e4b7}
   .success p{color:var(--text);font-size:14.5px;line-height:1.7;margin:8px 0 0}
+  .success .bank{background:rgba(0,0,0,.28);border-color:#3d5a2a;padding:16px}
+  .success .bank .acct{font-size:19px}
+  .success .pay-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin-top:12px;padding-top:12px;border-top:1px solid #3d5a2a;font-size:15px}
+  .success .pay-row span{color:var(--dim);font-weight:700}
+  .success .pay-row b{font-size:16.5px;font-weight:800}
   .order:disabled{background:var(--panel2);color:var(--dim);cursor:default}
   .toast{position:fixed;left:50%;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     transform:translateX(-50%) translateY(16px);z-index:60;background:#2c2620;color:var(--text);
@@ -463,14 +469,6 @@
       <textarea id="memo" placeholder="궁금한 점"></textarea>
     </label>
 
-    <div class="bank" id="bankBox">
-      <div class="t">입금 계좌</div>
-      <div class="v">
-        <span class="acct">토스뱅크 100006810198 · 안형록</span>
-        <button class="copy" id="copyAcct" type="button">계좌 복사</button>
-      </div>
-    </div>
-
     <div class="delivery-note">
       <p id="deliveryNoticeText">발송은 최대 30분 이상 소요될 수 있습니다.<br>새벽시간에 구매 시 오전10시 이후에 발송 됩니다</p>
       <a class="kakao-btn" href="https://open.kakao.com/o/szand1Eh" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 3.1 2 5.8 5 7.3-.2.8-.8 2.7-.9 3.1 0 .2.1.3.3.2.4-.1 3.1-1.9 3.6-2.2.6.1 1.3.2 2 .2 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg>문의하기</a>
@@ -479,7 +477,7 @@
     <div class="success" id="orderSuccess" role="status"></div>
     <p class="err" id="err"></p>
     <button class="order" id="buyNow" type="button">구매하기</button>
-    <p class="note" id="buyNote"><b>구매하기</b> 클릭 시 주문 바로 접수. 접수 후 위 계좌 입금, 입금 확인 후 입력 이메일로 프리셋 파일 발송.</p>
+    <p class="note" id="buyNote"><b>구매하기</b> 클릭 시 주문 바로 접수. 접수 후 표시되는 계좌로 입금, 입금 확인 후 입력 이메일로 프리셋 파일 발송.</p>
   </div>
 </div>
 
@@ -1765,12 +1763,11 @@ function renderCart(){
   document.getElementById("cartTitle").textContent = freeOrder ? "무료로 받기" : "구매하기";
   document.getElementById("depositorField").hidden = freeOrder;
   document.getElementById("memoField").hidden = freeOrder;
-  document.getElementById("bankBox").hidden = freeOrder;
   if(!orderDone && !orderSending)
     document.getElementById("buyNow").textContent = freeOrder ? "무료로 받기" : "구매하기";
   document.getElementById("buyNote").innerHTML = freeOrder
     ? "<b>무료로 받기</b> 클릭 시 주문 바로 접수. 입력 이메일로 프리셋 파일 발송."
-    : "<b>구매하기</b> 클릭 시 주문 바로 접수. 접수 후 위 계좌 입금, 입금 확인 후 입력 이메일로 프리셋 파일 발송.";
+    : "<b>구매하기</b> 클릭 시 주문 바로 접수. 접수 후 표시되는 계좌로 입금, 입금 확인 후 입력 이메일로 프리셋 파일 발송.";
 }
 function renderAll(){ if(appliedCode) renderCodeBox(); renderSet(); renderBulk(); renderTabs(); renderGrid(); renderCartBar(); renderCart(); }
 
@@ -1998,9 +1995,8 @@ document.getElementById("clearConfirm").addEventListener("click", function(){
   renderAll();
   toast("장바구니 비움");
 });
-document.getElementById("copyAcct").addEventListener("click", function(){
-  copyText("100006810198", "계좌번호 복사됨");
-});
+/* 입금 계좌는 구매하기 전 화면에 표시하지 않는다. 주문 접수 완료 화면에서만
+   계좌와 복사 버튼을 보여줘서, 입금만 하고 주문을 넣지 않는 경우를 막는다. */
 /* 구매하기: 구매자는 이메일·입금자명만 입력하고 누르면 주문이 접수된다.
    주문 내용은 폼-이메일 전달 서비스를 거쳐 판매자 Gmail로 자동 전송되며,
    구매자가 메일을 직접 작성·발송하는 단계는 없다. */
@@ -2111,10 +2107,24 @@ function submitOrder(){
       (freeOrder
         ? '<p>'+t.n+'종 · 합계 <b>0원</b><br>'+
           '<b>'+esc(email)+'</b>로 프리셋 파일 발송.</p>'
-        : '<p><b>'+esc(dep)+'</b>님, '+t.n+'종 · 입금 금액 <b>'+won(t.total)+'</b><br>'+
-          '위 계좌로 입금. 입금 확인 후 <b>'+esc(email)+'</b>로 프리셋 파일 발송.</p>')+
+        : '<p><b>'+esc(dep)+'</b>님, '+t.n+'종 주문 접수 완료.<br>'+
+          '아래 계좌로 입금하면 자동 발송.</p>'+
+          '<div class="bank">'+
+            '<div class="t">입금 계좌</div>'+
+            '<div class="v">'+
+              '<span class="acct">토스뱅크 100006810198 · 안형록</span>'+
+              '<button class="copy" id="copyAcctDone" type="button">계좌 복사</button>'+
+            '</div>'+
+            '<div class="pay-row"><span>입금 금액</span><b>'+won(t.total)+'</b></div>'+
+            '<div class="pay-row"><span>입금자명</span><b>'+esc(dep)+'</b></div>'+
+          '</div>'+
+          '<p>입금 확인 후 <b>'+esc(email)+'</b>로 프리셋 파일 발송.</p>')+
       '<button class="subbtn" id="newOrder" type="button">확인하고 닫기</button>';
     box.classList.add("show");
+    var copyBtn = document.getElementById("copyAcctDone");
+    if(copyBtn) copyBtn.addEventListener("click", function(){
+      copyText("100006810198", "계좌번호 복사됨");
+    });
     document.getElementById("newOrder").addEventListener("click", resetOrder);
     toast(freeOrder ? "주문 접수 완료 · 이메일로 파일 발송"
                     : "주문 접수 완료 · 입금 확인 후 파일 발송");
