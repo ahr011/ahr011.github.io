@@ -536,8 +536,8 @@ var CAT_LABEL = {special:"스페셜",season:"시즌",canon:"캐논 픽쳐스타�
 var byId = {};
 PRODUCTS.forEach(function(p){ byId[p.id]=p; });
 /* ---------- 무료배포 프리셋 ----------
-   shop-data.json의 freeProducts로 동기화되며 평소에는 화면 어디에도
-   보이지 않는다. revealFree가 true인 할인코드를 적용했을 때만 전체 탭
+   무료 상품 정보는 공개 데이터에 없고, revealFree 코드의 암호문 안에
+   함께 들어 있다. 그 코드를 입력해 복호화에 성공했을 때만 전체 탭
    목록 맨 위에 고정으로 나타난다. 코드를 해제하면 카드가 숨겨지고
    장바구니에 담긴 무료배포 프리셋도 함께 빠진다. */
 function isFreeProduct(p){ return !!(p && (p.free === true || p.cat === "free")); }
@@ -688,7 +688,10 @@ function badgesHtml(p){
   return b;
 }
 /* ---------- 할인코드 ----------
-   shop-data.json의 codes 목록으로 검증한다. 적용 범위(scope)는 체크식으로
+   shop-data.json의 codes는 코드 자체를 열쇠로 암호화한 항목
+   ({v:1, s:salt, iv, d:암호문})만 담는다. 코드 원문·할인율·범위·만료일
+   같은 평문은 공개 데이터에 없고, 입력한 코드로 복호화에 성공한
+   payload로만 검증한다. 적용 범위(scope)는 체크식으로
    여러 범위를 배열로 받는다(예: ["season","special"]). 상품 카테고리가
    범위 안에 들 때만 할인되며, ["all"]이면 모든 상품에 적용된다.
    기존 방식인 문자열 하나("season" 등)도 그대로 동작하고, scope가 없는
@@ -700,10 +703,13 @@ function badgesHtml(p){
    않는다), maxDiscountAmount(한 주문에서 코드로 깎이는 총 할인 금액
    상한), minItems(최소 구매 개수 — 장바구니에 코드 적용 대상 상품이
    이 개수보다 적으면 코드 할인이 적용되지 않는다).
-   적용한 코드는 브라우저 저장소에 보관해 새로고침해도 유지되며,
+   적용한 코드는 코드 문자열만 브라우저 저장소에 보관해, 새로고침하면
+   저장된 코드로 다시 복호화해 적용한다(복호화 실패·만료 시 조용히 해제).
    종료일시가 지나면 자동 해제된다. */
 var CODE_STORAGE_KEY = "sunfilm-discount-code-v1";
-var discountCodes = [];        /* shop-data.json에서 읽은 코드 목록 */
+var discountCodes = [];        /* shop-data.json에서 읽은 암호문 목록 {s, iv, d} */
+var pendingSavedCode = null;   /* 저장돼 있던 코드 (복호화 전까지 미적용) */
+var codeApplying = false;      /* 복호화 중 중복 제출 방지 */
 var codesLoaded = false;
 var appliedCode = null;        /* {code, percent, scope:[...], minOrderAmount,
                                    maxDiscountAmount, minItems, startsAt, endsAt} */
@@ -885,21 +891,24 @@ function codeLimitLabel(){
 function codeCanApplyToGroup(cats){
   return codeAppliesToCats(cats) && codeMinOrderMet() && codeMinItemsMet();
 }
-/* 새로고침해도 유지: 저장된 코드를 먼저 적용해 두고, shop-data.json을
-   읽은 뒤 목록과 대조해 유효하지 않으면 해제한다. */
-(function restoreAppliedCode(){
+/* 새로고침해도 유지: 저장소에는 코드 문자열만 두고(payload는 저장하지
+   않는다), shop-data.json을 읽은 뒤 그 코드로 다시 복호화해 적용한다.
+   구형 저장 형식(코드 객체 JSON)이 남아 있어도 코드만 꺼내 쓴다. */
+(function restoreSavedCode(){
   var raw = codeStorageGet();
   if(!raw) return;
+  var code = raw;
   try{
     var saved = JSON.parse(raw);
-    if(saved && saved.code && (Number(saved.percent) > 0 || saved.revealFree)){
-      if(saved.endsAt && Date.now() >= saved.endsAt){ codeStorageRemove(); return; }
-      appliedCode = codeObjectOf(saved);
-    }
-  }catch(e){ codeStorageRemove(); }
+    if(typeof saved === "string") code = saved;
+    else if(saved && typeof saved === "object") code = saved.code || "";
+  }catch(e){ /* 코드 문자열 그대로 저장된 경우 */ }
+  code = normalizeCode(code);
+  if(code) pendingSavedCode = code;
+  else codeStorageRemove();
 })();
 function saveAppliedCode(){
-  if(appliedCode) codeStorageSet(JSON.stringify(appliedCode));
+  if(appliedCode) codeStorageSet(normalizeCode(appliedCode.code));
   else codeStorageRemove();
 }
 function codeDiscount(p){
@@ -975,36 +984,100 @@ function codeEntryOf(entry, keyName){
           startsAt:startRaw !== undefined ? parseCodeTime(startRaw, false) : null,
           endsAt:endRaw !== undefined ? parseCodeTime(endRaw, true) : null};
 }
+/* 공개 데이터의 codes는 암호문 항목 {v:1, s, iv, d}만 받는다.
+   구형 평문 항목(code·할인율 등)이 섞여 와도 무시한다. */
+function base64Bytes(v){
+  if(typeof v !== "string") return null;
+  var str = v.trim().replace(/-/g, "+").replace(/_/g, "/");
+  if(!str || /[^A-Za-z0-9+/=]/.test(str)) return null;
+  while(str.length % 4) str += "=";
+  try{
+    var bin = window.atob(str);
+    var bytes = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }catch(e){ return null; }
+}
 function extractCodes(data){
-  if(!data || typeof data !== "object" || Array.isArray(data)) return null;
-  var raw = data.codes || data.discountCodes || data.coupons || data.promoCodes;
-  if(raw === undefined) return null;
+  if(!data || typeof data !== "object" || Array.isArray(data)) return [];
+  var raw = data.codes;
+  if(!Array.isArray(raw)) return [];
   var list = [];
-  if(Array.isArray(raw)){
-    raw.forEach(function(e){ var c = codeEntryOf(e); if(c) list.push(c); });
-  } else if(raw && typeof raw === "object"){
-    Object.keys(raw).forEach(function(k){
-      var v = raw[k];
-      var c = (v && typeof v === "object") ? codeEntryOf(v, k)
-                                           : codeEntryOf({percent:v}, k);
-      if(c) list.push(c);
-    });
-  }
+  raw.forEach(function(e){
+    if(!e || typeof e !== "object" || Array.isArray(e)) return;
+    if(Number(e.v) !== 1) return;
+    var salt = base64Bytes(e.s), iv = base64Bytes(e.iv), d = base64Bytes(e.d);
+    if(!salt || salt.length !== 16 || !iv || iv.length !== 12 ||
+       !d || d.length <= 16) return;
+    list.push({s:salt, iv:iv, d:d});
+  });
   return list;
 }
-/* 없는 코드, 비활성 코드, 유효기간 밖 코드는 null (사용할 수 없음) */
-function findValidCode(raw, now){
+/* AES-256-GCM 복호화: 키 = PBKDF2-SHA256(정규화된 코드, salt, 100000회).
+   코드가 틀리면 GCM 태그 검증에 실패해 null을 돌려준다. */
+function decryptCodePayload(entry, target){
+  if(!window.crypto || !crypto.subtle ||
+     typeof TextEncoder === "undefined" || typeof TextDecoder === "undefined")
+    return Promise.resolve(null);
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(target),
+      "PBKDF2", false, ["deriveKey"])
+    .then(function(keyMaterial){
+      return crypto.subtle.deriveKey(
+        {name:"PBKDF2", salt:entry.s, iterations:100000, hash:"SHA-256"},
+        keyMaterial, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+    })
+    .then(function(key){
+      return crypto.subtle.decrypt({name:"AES-GCM", iv:entry.iv}, key, entry.d);
+    })
+    .then(function(buf){
+      try{
+        var payload = JSON.parse(new TextDecoder().decode(buf));
+        return (payload && typeof payload === "object" &&
+                !Array.isArray(payload)) ? payload : null;
+      }catch(e){ return null; }
+    })
+    .catch(function(){ return null; });
+}
+/* 비활성 코드, 유효기간 밖 코드는 사용할 수 없음 */
+function isValidCodeEntry(c, now){
   now = now || Date.now();
+  return !!c && !!c.active && (c.percent > 0 || c.revealFree) &&
+    !(c.startsAt && now < c.startsAt) &&
+    !(c.endsAt && now >= c.endsAt);  /* 종료일시가 지나면 자동 만료 */
+}
+/* 입력 코드를 정규화해 암호문을 하나씩 복호화 시도한다. 성공하고
+   유효한 payload가 적용 코드가 되며, revealFree payload의
+   freeProducts도 함께 돌려준다. 전부 실패하면 null. */
+function decryptValidCode(raw){
   var target = normalizeCode(raw);
-  for(var i = 0; i < discountCodes.length; i++){
-    var c = discountCodes[i];
-    if(normalizeCode(c.code) !== target) continue;
-    if(!c.active || !(c.percent > 0 || c.revealFree)) return null;
-    if(c.startsAt && now < c.startsAt) return null;
-    if(c.endsAt && now >= c.endsAt) return null;  /* 종료일시가 지나면 자동 만료 */
-    return c;
+  if(!target) return Promise.resolve(null);
+  var i = 0;
+  function next(){
+    if(i >= discountCodes.length) return Promise.resolve(null);
+    return decryptCodePayload(discountCodes[i++], target).then(function(payload){
+      if(!payload) return next();
+      var entry = codeEntryOf(payload);
+      if(!entry || normalizeCode(entry.code) !== target ||
+         !isValidCodeEntry(entry)) return next();
+      entry.freeProducts = Array.isArray(payload.freeProducts)
+        ? payload.freeProducts : null;
+      return entry;
+    });
   }
-  return null;
+  return next();
+}
+/* 복호화에 성공한 payload를 적용 코드로 삼는다. revealFree면 payload
+   안의 freeProducts로 무료 상품을 동기화해 공개하고, 아니면 장바구니의
+   무료 상품을 뺀다. */
+function applyDecryptedCode(found){
+  appliedCode = codeObjectOf(found);
+  pendingSavedCode = null;
+  saveAppliedCode();
+  scheduleCodeExpiry();
+  if(appliedCode.revealFree)
+    syncFreeProducts({freeProducts:found.freeProducts || []});
+  else
+    removeFreeFromCart();
 }
 function refreshDetailIfOpen(){
   if(currentDetailId === null || currentDetailId === undefined ||
@@ -1020,6 +1093,7 @@ function refreshDetailIfOpen(){
 }
 function clearAppliedCode(){
   appliedCode = null;
+  pendingSavedCode = null;
   removeFreeFromCart();
   saveAppliedCode();
   if(codeExpiryTimer){ clearTimeout(codeExpiryTimer); codeExpiryTimer = null; }
@@ -1112,16 +1186,23 @@ function initCodeBox(){
   if(!box) return;
   box.addEventListener("submit", function(e){
     e.preventDefault();
+    if(codeApplying) return;  /* 복호화 중 중복 클릭 방지 */
     var input = document.getElementById("codeInput");
     var raw = input ? input.value.trim() : "";
     if(!raw){ setCodeMsg("할인코드 입력 필요", true); if(input) input.focus(); return; }
-    if(!codesLoaded) setCodeMsg("할인코드 확인 중…", false);
-    codesReady.then(function(){
-      var found = findValidCode(raw);
-      if(!found){ setCodeMsg("사용할 수 없는 코드", true); return; }
-      appliedCode = codeObjectOf(found);
-      saveAppliedCode();
-      scheduleCodeExpiry();
+    codeApplying = true;
+    var btn = box.querySelector(".code-apply");
+    if(btn) btn.disabled = true;
+    setCodeMsg("할인코드 확인 중…", false);
+    codesReady.then(function(){ return decryptValidCode(raw); })
+    .then(function(found){
+      codeApplying = false;
+      if(!found){
+        if(btn) btn.disabled = false;
+        setCodeMsg("사용할 수 없는 코드", true);
+        return;
+      }
+      applyDecryptedCode(found);
       renderCodeBox();
       renderAll();
       refreshDetailIfOpen();
@@ -1136,6 +1217,10 @@ function initCodeBox(){
           ? "무료 프리셋 공개"+(appliedCode.percent > 0
               ? " · 할인코드 "+rateLabel(appliedCode.percent)+"% 할인" : "")
           : "할인코드 적용 · "+rateLabel(found.percent)+"% 할인");
+    }).catch(function(){
+      codeApplying = false;
+      if(btn) btn.disabled = false;
+      setCodeMsg("사용할 수 없는 코드", true);
     });
   });
   box.addEventListener("click", function(e){
@@ -1148,29 +1233,28 @@ function initCodeBox(){
     }
   });
 }
-/* shop-data.json을 읽은 뒤 코드 목록을 반영하고, 저장돼 있던 코드를
-   다시 검증한다. 유효하지 않으면 해제한다. 가격 변화 여부를 돌려준다. */
+/* shop-data.json을 읽은 뒤 암호문 목록을 반영하고, 저장돼 있던 코드를
+   다시 복호화해 적용한다. 복호화 실패·만료·비활성이면 조용히 해제한다.
+   가격·목록 변화 여부를 Promise로 돌려준다. */
 function syncCodesFromShopData(data){
-  var before = appliedCode ? JSON.stringify(appliedCode) : "";
-  discountCodes = extractCodes(data) || [];
+  discountCodes = extractCodes(data);
   codesLoaded = true;
-  if(appliedCode){
-    var found = findValidCode(appliedCode.code);
+  var target = appliedCode ? appliedCode.code : pendingSavedCode;
+  if(!target) return Promise.resolve(false);
+  return decryptValidCode(target).then(function(found){
     if(found){
-      appliedCode = codeObjectOf(found);
-      if(!appliedCode.revealFree) removeFreeFromCart();
-      saveAppliedCode();
-      scheduleCodeExpiry();
+      applyDecryptedCode(found);
       renderCodeBox();
     } else {
-      var wasExpired = !!(appliedCode.endsAt && Date.now() >= appliedCode.endsAt);
-      clearAppliedCode();
+      appliedCode = null;
+      pendingSavedCode = null;
+      removeFreeFromCart();
+      codeStorageRemove();
+      if(codeExpiryTimer){ clearTimeout(codeExpiryTimer); codeExpiryTimer = null; }
       renderCodeBox();
-      toast(wasExpired ? "할인코드 만료 · 해제됨"
-                       : "할인코드 사용 불가 · 해제됨");
     }
-  }
-  return before !== (appliedCode ? JSON.stringify(appliedCode) : "");
+    return true;
+  });
 }
 
 var cart = {};           // id -> true
@@ -2072,10 +2156,17 @@ document.addEventListener("keydown", function(e){
      "deliveryNotice":"첫 줄\n둘째 줄"
    줄바꿈(\n)은 화면에서도 줄바꿈으로 표시되고, 없거나 비어 있으면
    페이지 안의 기본 두 줄 문구를 그대로 보여준다.
-   할인코드는 codes 목록으로 검증한다:
-     "codes":[{"code":"SUN10","discountPercent":10,"active":true,
-                "startsAt":"2026-12-11T00:00:00+09:00",
-                "endsAt":"2026-12-31T23:59:59+09:00"}]
+   할인코드는 codes의 암호문으로만 검증한다. 코드 원문·할인율·범위·
+   만료일 같은 평문 필드는 공개 데이터에 두지 않는다:
+     "codes":[{"v":1,"s":"<base64 salt 16바이트>",
+                "iv":"<base64 iv 12바이트>",
+                "d":"<base64 AES-256-GCM 암호문+태그>"}]
+   키는 PBKDF2-SHA256(정규화된 코드, salt, 100000회, 32바이트)이며,
+   복호화 결과 JSON이 코드 객체({code, percent, startsAt, endsAt,
+   active, scope, maxUses, minOrderAmount, maxDiscountAmount, minItems,
+   revealFree})다. revealFree 코드의 payload에는 freeProducts 배열이
+   함께 들어 있고, 무료 상품은 공개 데이터의 products/freeProducts에
+   따로 두지 않는다.
    없는 코드·비활성(active:false) 코드·유효기간(시작~종료) 밖 코드는
    적용되지 않고, 종료일시가 지나면 자동으로 만료된다.
    코드는 개별 상품과 세트·일괄구매 묶음 모두에 적용되며, 기존 할인과
@@ -2293,9 +2384,11 @@ function applyDeliveryNotice(data){
   if(!text) return;
   el.textContent = text;
 }
-/* 무료배포 상품 동기화: freeProducts([{id, name, price:0, free:true, fix,
-   fileCount, active, blogUrl}])를 상품 목록에 넣되, 공개 코드가 없으면
-   visible()에서 걸러져 화면 어디에도 보이지 않는다.
+/* 무료배포 상품 동기화: revealFree 코드 payload 안의
+   freeProducts([{id, name, price:0, free:true, fix, fileCount, active,
+   blogUrl}])를 상품 목록에 넣는다. 공개 데이터(shop-data.json)에서는
+   무료 상품을 읽지 않는다. 코드를 해제하면 visible()에서 걸러져
+   화면 어디에도 보이지 않고 장바구니에서도 빠진다.
    비활성(active:false)이거나 목록에서 빠지면 장바구니에서도 뺀다. */
 function syncFreeProducts(data){
   if(!data || typeof data !== "object" || Array.isArray(data)) return false;
@@ -2446,18 +2539,19 @@ function loadShopData(){
   }).then(function(data){
     applyDiscountNotice(data);
     applyDeliveryNotice(data);
-    var codeChanged = syncCodesFromShopData(data);
-    var freeChanged = syncFreeProducts(data);
     var changed = applyShopData(data);
-    if(codesReadyResolve) codesReadyResolve();
-    startSaleTimer();
-    if(!changed && !codeChanged && !freeChanged) return;
-    renderAll();
-    refreshDetailIfOpen();
-    refreshCountdowns();
+    return syncCodesFromShopData(data).then(function(codeChanged){
+      if(codesReadyResolve) codesReadyResolve();
+      startSaleTimer();
+      if(!changed && !codeChanged) return;
+      renderAll();
+      refreshDetailIfOpen();
+      refreshCountdowns();
+    });
   }).catch(function(){
     /* shop-data.json이 없거나 읽기에 실패하면 페이지 안의 값을 그대로 둔다.
-       저장된 할인코드는 그대로 두고, 새 코드는 검증할 수 없어 적용되지 않는다. */
+       저장된 코드는 지우지 않고 다음 로드에서 다시 복호화를 시도하며,
+       새 코드는 검증할 수 없어 적용되지 않는다. */
     codesLoaded = true;
     if(codesReadyResolve) codesReadyResolve();
     startSaleTimer();
