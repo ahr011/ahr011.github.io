@@ -128,34 +128,55 @@
   .sub{color:var(--dim);font-size:15px;line-height:1.65;margin:0 0 16px;max-width:720px}
   .sub b{color:var(--text)}
 
-  /* 세트 할인 */
+  /* 할인 패키지 배너: 기존 세트·새 할인 세트·일괄구매 묶음 모두 같은
+     넓은 배너 형태(할인율 뱃지·이름·설명/구성·정상가 취소선·가격·담기)로 통일 */
   .setdeal{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;
     background:#241a08;border:1px solid #6b4d0d;border-radius:var(--radius);padding:18px;margin:14px 0 0}
+  .setdeal.incart{border-color:var(--amber)}
+  .setdeal-thumb{flex:0 0 240px;position:relative;aspect-ratio:4/3;border-radius:10px;
+    overflow:hidden;border:0;padding:0;background:#000;align-self:center}
+  .setdeal-thumb[hidden]{display:none}
+  .setdeal-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .setdeal-thumb .thumb-placeholder{position:absolute;inset:0;aspect-ratio:auto;border-bottom:0}
   .setdeal-main{flex:1 1 320px;min-width:0}
+  .setdeal-tags{display:flex;gap:6px;flex-wrap:wrap}
   .setdeal-tag{display:inline-block;background:var(--amber);color:#241703;font-size:12px;font-weight:800;
     padding:4px 9px;border-radius:999px}
-  .setdeal h2{margin:10px 0 6px;font-size:clamp(20px,3.4vw,27px);line-height:1.3}
+  .setdeal-tag.fix{background:#33270f;color:var(--amber2);border:1px solid #6b4d0d;padding:3px 8px}
+  .setdeal-tag[hidden]{display:none}
+  .setdeal h2{margin:10px 0 6px;font-size:clamp(20px,3.4vw,27px);line-height:1.3;
+    word-break:keep-all;overflow-wrap:anywhere}
+  .setdeal h2 button{text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+  .setdeal h2 button:hover{color:var(--amber2)}
   .setdeal p{margin:0;color:var(--dim);font-size:14.5px;line-height:1.65}
   .setdeal p b{color:var(--text)}
-  .setdeal a{color:var(--amber2);font-size:14px;font-weight:700;display:inline-block;padding:8px 0 0}
-  .setdeal-side{text-align:right}
+  .setdeal-desc{white-space:pre-line}
+  .setdeal-comp{margin-top:6px;overflow-wrap:anywhere}
+  .setdeal-links{display:flex;gap:18px;flex-wrap:wrap}
+  .setdeal a,.setdeal-link{color:var(--amber2);font-size:14px;font-weight:700;display:inline-block;
+    padding:8px 0 0;background:none;border:0;text-align:left}
+  .setdeal a:hover,.setdeal-link:hover{text-decoration:underline}
+  .setdeal-side{text-align:right;margin-left:auto}
+  .setdeal-price{white-space:nowrap}
   .setdeal-price s{color:var(--dim);font-size:15px;margin-right:8px}
+  .setdeal-price s[hidden]{display:none}
   .setdeal-price strong{font-size:26px;font-weight:800;color:var(--amber2)}
   .setdeal-side button{margin-top:10px;background:var(--amber);color:#241703;border:0;border-radius:11px;
     padding:13px 20px;min-height:48px;font-size:15.5px;font-weight:800;width:100%}
   .setdeal-side button.done{background:var(--panel2);color:var(--ok);border:1px solid var(--ok)}
-  @media(max-width:560px){.setdeal-side{width:100%;text-align:left}}
-  /* 관리자에서 만든 새 할인 세트 카드 (할인 패키지 탭) */
-  .set-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:14px 0 4px}
-  @media(min-width:640px){.set-grid{grid-template-columns:repeat(3,1fr)}}
-  @media(min-width:960px){.set-grid{grid-template-columns:repeat(4,1fr)}}
+  .setdeal-side button:disabled{opacity:.45;cursor:default}
+  @media(max-width:860px){.setdeal-thumb{flex-basis:200px}}
+  @media(max-width:560px){
+    .setdeal{padding:16px}
+    .setdeal-thumb{flex-basis:100%;aspect-ratio:16/9}
+    .setdeal-main{flex-basis:100%}
+    .setdeal-side{width:100%;text-align:left;margin-left:0}
+    .setdeal-price strong{font-size:24px}
+  }
+  /* 관리자에서 만든 새 할인 세트 배너 목록 (할인 패키지 탭) */
+  .set-grid{display:flex;flex-direction:column;gap:14px;padding:14px 0 0}
   .set-grid:empty{display:none}
-  .set-card{border-color:#6b4d0d}
-  .set-card.incart{border-color:var(--amber)}
-  .set-meta{color:var(--dim);font-size:13px;line-height:1.55}
-  .set-meta b{color:var(--amber2)}
-  .set-desc{color:var(--dim);font-size:13px;line-height:1.55;display:-webkit-box;
-    -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .set-grid .setdeal{margin:0}
   .set-comp{margin:14px 0 4px;background:var(--bg);border:1px solid var(--line);
     border-radius:12px;padding:13px 15px}
   .set-comp h3{margin:0 0 8px;font-size:14.5px}
@@ -175,15 +196,9 @@
     padding:14px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .delivery-note p{margin:0;flex:1 1 260px;font-size:14px;line-height:1.65;white-space:pre-line}
 
-  .bulk{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0 6px}
-  .bulk button{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
-    color:var(--text);padding:14px 16px;min-height:44px;transition:border-color .15s}
-  .bulk button:hover{border-color:var(--amber)}
-  .bulk .t{font-weight:700;font-size:15px;display:flex;justify-content:space-between;gap:8px}
-  .bulk .t span{color:var(--amber2);white-space:nowrap}
-  .bulk .d{color:var(--dim);font-size:13px;margin-top:4px;line-height:1.5}
-  .bulk button.done{border-color:var(--ok)}
-  .bulk button.done .t span{color:var(--ok)}
+  /* 일괄구매 묶음도 세트와 같은 배너 형태로 세로로 쌓는다 */
+  .bulk{display:flex;flex-direction:column;gap:14px;margin:14px 0 6px}
+  .bulk .setdeal{margin:0}
 
   .toolbar{position:sticky;top:0;z-index:20;background:rgba(16,14,12,.94);backdrop-filter:blur(8px);
     padding:12px 0 10px;border-bottom:1px solid var(--line);margin-top:14px}
@@ -231,7 +246,6 @@
   .thumb-placeholder .ph-name,.img-placeholder .ph-name{font-size:clamp(19px,4.6vw,27px);
     font-weight:850;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
   .setdeal[hidden]{display:none}
-  .bulk button:disabled{opacity:.45;cursor:default}
   .badges{position:absolute;left:8px;top:8px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 16px)}
   .badge{background:rgba(0,0,0,.72);color:var(--amber2);font-size:11px;font-weight:700;
     padding:4px 8px;border-radius:999px}
@@ -431,11 +445,17 @@
 
   <section class="set-panel" id="setPanel" aria-label="할인 패키지" hidden>
   <section class="setdeal" id="setDeal" aria-label="세트 할인">
+    <div class="setdeal-thumb" id="setThumb" hidden></div>
     <div class="setdeal-main">
-      <span class="setdeal-tag" id="setTag">세트 30% 할인</span>
+      <div class="setdeal-tags">
+        <span class="setdeal-tag" id="setTag">세트 30% 할인</span>
+        <span class="setdeal-tag fix" id="setFixTag" hidden></span>
+      </div>
       <h2 id="setTitle">스페셜 프리셋 올인+20세트</h2>
       <p id="setDesc">스페셜 프리셋 <b>10종</b> + 인기 시즌 프리셋 <b>20종</b> = 총 <b>30종</b>. 포함 프리셋 fix 무료 포함.</p>
-      <a id="setBlogLink" href="https://blog.naver.com/ahr011/224508843326" target="_blank" rel="noopener">블로그 공지에서 세트 구성 보기 ↗</a>
+      <div class="setdeal-links">
+        <a id="setBlogLink" href="https://blog.naver.com/ahr011/224508843326" target="_blank" rel="noopener">블로그 공지에서 세트 구성 보기 ↗</a>
+      </div>
     </div>
     <div class="setdeal-side">
       <div class="setdeal-price"><s id="setPriceWas">400,000원</s><strong id="setPriceNow">280,000원</strong></div>
@@ -614,7 +634,7 @@ var SET_IDS = [7,4,3,2,8,9,10,6,1,5,140,107,123,92,83,85,80,48,47,41,39,34,29,26
 var SET_PRICE = 280000, SET_ORIGINAL_PRICE = 400000;
 /* 기존 세트(id 171)는 별도 카드로 중복 표시하지 않고, 할인 패키지
    탭의 세트 영역 이름·설명·샘플 링크·가격으로 동기화한다.
-   관리자에서 만든 새 세트는 아래 newSetProducts 카드로 보여준다. */
+   관리자에서 만든 새 세트도 같은 배너 형태로 보여준다. */
 var SET_PRODUCT = {id:171, name:"스페셜 프리셋 올인+20세트", cat:"set",
   desc:"", blog:"https://blog.naver.com/ahr011/224508843326",
   price:SET_PRICE, active:true, manual:false, hidden:false, fix:0, fileCount:0,
@@ -650,7 +670,7 @@ function setAvailable(){
 /* ---------- 관리자에서 만든 새 할인 세트 ----------
    shop-data.json products에 category:"set" 상품이 여러 개 실린다.
    기존 세트(id 171)는 위 세트 영역으로만 보여주고, 그 외 세트는
-   할인 패키지 탭에 카드로 보여준다. 새 세트는 구성 상품을 장바구니에
+   할인 패키지 탭에 배너로 보여준다. 새 세트는 구성 상품을 장바구니에
    따로 담지 않고 세트 상품 하나로 담는다. 장바구니 합계는 정상가
    합계(originalPrice)를 기준으로 잡고(p.price도 정상가로 맞춘다),
    세트 할인액(정상가−세트 가격)과 할인코드 할인액 중 더 큰 하나만
@@ -718,7 +738,7 @@ function codeAmountForSet(p){
   var off = o - Math.round(o * (100 - appliedCode.percent) / 100);
   return off > 0 ? off : 0;
 }
-/* 카드·상세에 보여줄 세트 실가격: 세트 할인과 코드 할인 중 큰 쪽.
+/* 배너·상세에 보여줄 세트 실가격: 세트 할인과 코드 할인 중 큰 쪽.
    최대 할인 금액 상한이 있으면 코드 할인액이 상한까지만 반영된다
    (장바구니 안 실제 배분은 totals가 다시 계산한다). */
 function effSetPrice(p){
@@ -1688,21 +1708,21 @@ function totals(){
           setSub:setSub};
 }
 
-/* ---------- 일괄 담기 버튼 ---------- */
+/* ---------- 일괄구매 묶음 배너 ---------- */
 var BULK = [
   {key:"preset", rate:60, ids:function(){return presetIds();},
-   title:function(ids){return "스페셜+시즌 "+ids.length+"종 전부 담기";},
-   desc:function(sub){return won(sub)+"에서 60% 할인 · "+bundleOnlyText()+
+   name:function(ids){return "스페셜+시즌 프리셋 "+ids.length+"종 전부";},
+   desc:function(){return "스페셜 프리셋 + 시즌 프리셋 전체 구성 · "+bundleOnlyText()+
      (countCat("bundle")===6 ? "(작업용 5종 모음 포함)" : "")+" 무료 포함";}},
   {key:"special", rate:20, ids:function(){return idsIn("special");},
-   title:function(ids){return "스페셜 프리셋 "+ids.length+"종 전부 담기";},
-   desc:function(sub){return won(sub)+"에서 20% 할인";}},
+   name:function(ids){return "스페셜 프리셋 "+ids.length+"종 전부";},
+   desc:function(){return "스페셜 프리셋 전체 구성";}},
   {key:"canon", rate:20, ids:function(){return idsIn("canon");},
-   title:function(ids){return "캐논 픽쳐스타일 "+ids.length+"종 전부 담기";},
-   desc:function(sub){return won(sub)+"에서 20% 할인";}},
+   name:function(ids){return "캐논 픽쳐스타일 "+ids.length+"종 전부";},
+   desc:function(){return "캐논 픽쳐스타일 전체 구성";}},
   {key:"nikon", rate:20, ids:function(){return idsIn("nikon");},
-   title:function(ids){return "니콘 픽쳐컨트롤 "+ids.length+"종 전부 담기";},
-   desc:function(sub){return won(sub)+"에서 20% 할인";}}
+   name:function(ids){return "니콘 픽쳐컨트롤 "+ids.length+"종 전부";},
+   desc:function(){return "니콘 픽쳐컨트롤 전체 구성";}}
 ];
 function groupStandaloneTotal(ids, groupDiscount, ignoreCode){
   var sub = 0, ind = 0, cats = [];
@@ -1725,9 +1745,25 @@ function groupStandaloneTotal(ids, groupDiscount, ignoreCode){
   }
   return sub - disc;
 }
+var setThumbSrc = null; /* 기존 세트 배너 섬네일: 주소가 바뀔 때만 다시 넣는다 */
 function renderSet(){
   var deal = document.getElementById("setDeal");
   if(deal) deal.hidden = !setAvailable();
+  var thumbEl = document.getElementById("setThumb");
+  if(thumbEl){
+    var src = SET_PRODUCT.img || "";
+    if(src !== setThumbSrc){
+      setThumbSrc = src;
+      thumbEl.innerHTML = src
+        ? '<img src="'+esc(src)+'" alt="'+esc(SET_PRODUCT.name || "세트")+' 샘플 사진">'
+        : "";
+      var thumbImg = thumbEl.querySelector("img");
+      if(thumbImg) thumbImg.onerror = function(){
+        thumbEl.hidden = true; thumbEl.innerHTML = "";
+      };
+    }
+    thumbEl.hidden = !src || !thumbEl.innerHTML;
+  }
   var title = document.getElementById("setTitle");
   if(title) title.textContent = SET_PRODUCT.name || "스페셜 프리셋 올인+20세트";
   var desc = document.getElementById("setDesc");
@@ -1753,46 +1789,79 @@ function renderSet(){
     (total < groupStandaloneTotal(SET_IDS, discount, true))
     ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인"
     : (discount > 0 ? "세트 "+rateLabel(setDiscountRate())+"% 할인" : "세트 상품");
+  var fixTag = document.getElementById("setFixTag");
+  if(fixTag){
+    fixTag.hidden = !(SET_PRODUCT.fix > 0);
+    if(SET_PRODUCT.fix > 0) fixTag.textContent = "fix "+SET_PRODUCT.fix+"종 무료";
+  }
+  if(deal) deal.classList.toggle("incart", done);
   var wasEl = document.getElementById("setPriceWas");
-  if(wasEl) wasEl.textContent = won(setSubtotal());
+  if(wasEl){
+    wasEl.textContent = won(setSubtotal());
+    wasEl.hidden = !(total < setSubtotal());
+  }
   var priceEl = document.getElementById("setPriceNow");
   if(priceEl) priceEl.textContent = won(total);
   var btn = document.getElementById("addSet");
   btn.disabled = !setAvailable();
-  btn.textContent = done ? "세트 담김 ✓ · 빼기" : "세트 30종 담기 · "+won(total);
+  btn.textContent = done ? "세트 담김 ✓ · 빼기"
+    : "세트 "+SET_IDS.length+"종 담기 · "+won(total);
   btn.classList.toggle("done", done);
+  btn.setAttribute("aria-pressed", done ? "true" : "false");
   renderNewSets();
 }
-/* 관리자에서 만든 새 할인 세트 카드: 이름·구성 종수·정상가 취소선·
-   할인율·세트 가격·섬네일(없으면 상품명 표지)·담기 버튼 */
-function setCardHtml(p){
+/* 관리자에서 만든 새 할인 세트도 기존 세트와 같은 넓은 배너로 보여준다:
+   할인율 뱃지·이름·설명/구성 상품명·정상가 취소선·세트 가격·담기 버튼.
+   섬네일이 있으면 배너 왼쪽에 넣고, 이름·섬네일·구성 자세히 보기를 누르면
+   기존 세트 상세와 같은 상세 창이 열린다. */
+function setBannerHtml(p){
   var inCart = !!cart[p.id];
-  var badges = badgesHtml(p);
-  var thumb = p.img
-    ? '<img src="'+esc(p.img)+'" alt="'+esc(p.name)+' 샘플 사진" loading="lazy" data-thumb-img data-product-id="'+p.id+'">'
-    : placeholderHtml(p, false);
   var n = setComponentCount(p);
-  var meta = [];
-  if(n) meta.push("구성 <b>"+n+"종</b>");
-  if(setAmountOf(p) > 0 && !setCodeWinsStandalone(p))
-    meta.push(rateLabel(setRateOf(p))+"% 할인");
-  if(p.fix > 0) meta.push("fix "+p.fix+"종 무료 포함");
-  return '<article class="card set-card'+(inCart?" incart":"")+'">'+
-    '<button type="button" class="thumb" data-detail="'+p.id+'" aria-label="'+
-      esc(p.name)+' 자세히 보기">'+thumb+
-      (badges?'<span class="badges">'+badges+'</span>':"")+'</button>'+
-    '<div class="meta"><div class="name">'+esc(p.name)+'</div>'+
-    (meta.length ? '<div class="set-meta">'+meta.join(" · ")+'</div>' : '')+
-    (p.desc ? '<div class="set-desc">'+esc(p.desc)+'</div>' : '')+
-    '<div class="row">'+priceHtml(p)+
-    '<button type="button" class="add'+(inCart?" on":"")+'" data-add="'+p.id+'">'+
-      (inCart?"담김 ✓":"담기")+'</button></div></div></article>';
+  var names = setComponentNames(p);
+  var original = setOriginalPrice(p), eff = effSetPrice(p);
+  var tag = setCodeWinsStandalone(p)
+    ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인"
+    : (setAmountOf(p) > 0 ? "세트 "+rateLabel(setRateOf(p))+"% 할인" : "세트 상품");
+  var thumb = p.img
+    ? '<button type="button" class="setdeal-thumb" data-detail="'+p.id+'" aria-label="'+
+        esc(p.name)+' 자세히 보기"><img src="'+esc(p.img)+'" alt="'+esc(p.name)+
+        ' 샘플 사진" loading="lazy" data-thumb-img data-product-id="'+p.id+'"></button>'
+    : "";
+  var comp = "";
+  if(n || names.length)
+    comp = '<p class="setdeal-comp">구성'+(n ? " <b>"+n+"종</b>" : "")+
+      (names.length ? " · "+esc(names.join(", ")) : "")+'</p>';
+  return '<article class="setdeal'+(inCart?" incart":"")+'" aria-label="'+esc(p.name)+'">'+
+    thumb+
+    '<div class="setdeal-main">'+
+      '<div class="setdeal-tags"><span class="setdeal-tag">'+esc(tag)+'</span>'+
+      (p.fix > 0 ? '<span class="setdeal-tag fix">fix '+p.fix+'종 무료</span>' : "")+
+      '</div>'+
+      '<h2><button type="button" class="namebtn" data-detail="'+p.id+'" aria-label="'+
+        esc(p.name)+' 자세히 보기">'+esc(p.name)+'</button></h2>'+
+      (p.desc ? '<p class="setdeal-desc">'+esc(p.desc)+'</p>' : "")+
+      comp+
+      '<div class="setdeal-links">'+
+        '<button type="button" class="setdeal-link" data-detail="'+p.id+'">구성 자세히 보기</button>'+
+        (p.blog ? '<a href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플 더 보기 ↗</a>' : "")+
+      '</div>'+
+    '</div>'+
+    '<div class="setdeal-side">'+
+      '<div class="setdeal-price">'+(eff < original ? '<s>'+won(original)+'</s>' : "")+
+        '<strong>'+won(eff)+'</strong></div>'+
+      '<button type="button" class="'+(inCart?"done":"")+'" data-add="'+p.id+
+        '" aria-pressed="'+(inCart?"true":"false")+'">'+
+        (inCart ? "세트 담김 ✓ · 빼기"
+          : "세트 "+(n ? n+"종 " : "")+"담기 · "+won(eff))+'</button>'+
+    '</div></article>';
 }
 function renderNewSets(){
   var grid = document.getElementById("setGrid");
   if(!grid) return;
-  grid.innerHTML = newSetProducts().map(setCardHtml).join("");
+  grid.innerHTML = newSetProducts().map(setBannerHtml).join("");
 }
+/* 일괄구매 묶음 배너: 세트 배너와 같은 형태로 이름·설명·정상가 취소선·
+   가격·담기 버튼을 보여준다. 담기 동작(data-bulk)은 기존과 같다. */
 function renderBulk(){
   document.getElementById("bulk").innerHTML = BULK.map(function(b){
     var ids = b.ids();
@@ -1800,16 +1869,25 @@ function renderBulk(){
     var sub = subtotalIds(ids);
     var groupDiscAmt = Math.round(sub * b.rate / 100);
     var priceVal = groupStandaloneTotal(ids, groupDiscAmt);
-    var price = won(priceVal);
-    var desc = (priceVal < groupStandaloneTotal(ids, groupDiscAmt, true))
-      ? won(sub)+"에서 할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인"+
-        (b.key==="preset" ? " · "+bundleOnlyText()+
-          (countCat("bundle")===6 ? "(작업용 5종 모음 포함)" : "")+" 무료 포함" : "")
-      : b.desc(sub, ids);
-    return '<button type="button" data-bulk="'+b.key+'" class="'+(done?"done":"")+'"'+
-      (ids.length ? "" : " disabled")+'>'+
-      '<span class="t">'+esc(b.title(ids))+'<span>'+(done?"담김 ✓":price)+'</span></span>'+
-      '<span class="d">'+esc(desc)+'</span></button>';
+    var codeWins = priceVal < groupStandaloneTotal(ids, groupDiscAmt, true);
+    var tag = codeWins
+      ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인"
+      : "일괄구매 "+b.rate+"% 할인";
+    return '<article class="setdeal'+(done?" incart":"")+'" aria-label="'+
+        esc(b.name(ids))+'">'+
+      '<div class="setdeal-main">'+
+        '<div class="setdeal-tags"><span class="setdeal-tag">'+esc(tag)+'</span></div>'+
+        '<h2>'+esc(b.name(ids))+'</h2>'+
+        '<p>'+esc(b.desc())+'</p>'+
+      '</div>'+
+      '<div class="setdeal-side">'+
+        '<div class="setdeal-price">'+(priceVal < sub ? '<s>'+won(sub)+'</s>' : "")+
+          '<strong>'+won(priceVal)+'</strong></div>'+
+        '<button type="button" data-bulk="'+b.key+'" class="'+(done?"done":"")+'"'+
+          ' aria-pressed="'+(done?"true":"false")+'"'+(ids.length ? "" : " disabled")+'>'+
+          (done ? ids.length+"종 담김 ✓ · 빼기"
+            : ids.length+"종 전부 담기 · "+won(priceVal))+'</button>'+
+      '</div></article>';
   }).join("");
 }
 
@@ -1852,7 +1930,7 @@ function visible(){
   var list = activeCat==="timesale" ? timeSaleProducts() : PRODUCTS;
   var out = list.filter(function(p){
     if(!isActiveProduct(p)) return false;
-    /* 할인 세트는 할인 패키지 탭에서만 카드로 보인다 */
+    /* 할인 세트는 할인 패키지 탭에서만 배너로 보인다 */
     if(isSetProduct(p)) return false;
     /* 무료배포 프리셋은 공개 코드 적용 시 전체 탭에서만 보인다 */
     if(isFreeProduct(p)){
@@ -1910,7 +1988,7 @@ function placeholderHtml(p, detail){
     '<span class="ph-name">'+esc(p.name)+'</span></span>';
 }
 function renderGrid(){
-  /* 세트·일괄구매 탭에서만 세트 배너와 일괄구매 카드를 보여주고,
+  /* 세트·일괄구매 탭에서만 세트·일괄구매 배너를 보여주고,
      상품 그리드와 검색창은 숨긴다. 다른 탭에서는 반대로 한다. */
   var isSets = activeCat==="sets";
   document.getElementById("setPanel").hidden = !isSets;
@@ -3060,7 +3138,7 @@ function refreshDerivedSetPrices(){
 }
 /* 새 세트를 처음 만들 때 가격을 확정할 수 있는지: 세트 가격이 있거나,
    정상가 합계+할인율이 함께 실려 있어야 한다. price가 없는 구버전
-   데이터로 가격 모르는 세트 카드를 만들지 않는다. */
+   데이터로 가격 모르는 세트 배너를 만들지 않는다. */
 function setEntrySellable(entry){
   var priceRaw = pickField(entry, ["price","basePrice"]);
   if(priceRaw !== undefined && parsePriceField(priceRaw) !== null) return true;
@@ -3099,7 +3177,7 @@ function applyEntry(entry, mode){
   /* 기존 세트(id 171)는 할인 패키지 세트 영역으로만 반영하고 카드로
      중복 만들지 않는다. price가 없는 구버전 slim 데이터에서는 기존
      이름·가격 표시를 그대로 유지한다. 관리자에서 만든 새 세트는
-     상품으로 만들어 할인 패키지 탭에 카드로 보여준다. */
+     상품으로 만들어 할인 패키지 탭에 배너로 보여준다. */
   if(catalog && cat === "set"){
     if(!id || id === 171 || id === SET_PRODUCT.id){
       var setChanged = syncSetProduct(entry);
@@ -3132,7 +3210,7 @@ function applyEntry(entry, mode){
          setSyncedField(sp, "sales2526", Math.floor(ss)))
         newSetChanged = true;
     }
-    /* active:false 세트는 카드가 숨겨지고 장바구니에서도 빠진다 */
+    /* active:false 세트는 배너가 숨겨지고 장바구니에서도 빠진다 */
     if(pruneCart()) newSetChanged = true;
     return newSetChanged;
   }
