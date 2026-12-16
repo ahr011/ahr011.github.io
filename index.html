@@ -1208,6 +1208,12 @@ function codeCanApplyToGroup(cats){
    않는다), shop-data.json을 읽은 뒤 그 코드로 다시 복호화해 적용한다.
    구형 저장 형식(코드 객체 JSON)이 남아 있어도 코드만 꺼내 쓴다. */
 (function restoreSavedCode(){
+  /* 블로그 등 유입 링크의 ?code=XXX가 있으면 그 코드를 우선 적용한다.
+     해제하면 주소에서도 지워 일반 스토어로 돌아간다. */
+  try{
+    var urlCode = normalizeCode(new URLSearchParams(window.location.search).get("code") || "");
+    if(urlCode){ pendingSavedCode = urlCode; return; }
+  }catch(e){}
   var raw = codeStorageGet();
   if(!raw) return;
   var code = raw;
@@ -1407,6 +1413,13 @@ function refreshDetailIfOpen(){
   openDetail(currentDetailId);
 }
 function clearAppliedCode(){
+  try{
+    var u = new URL(window.location.href);
+    if(u.searchParams.has("code")){
+      u.searchParams.delete("code");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    }
+  }catch(e){}
   appliedCode = null;
   pendingSavedCode = null;
   removeFreeFromCart();
