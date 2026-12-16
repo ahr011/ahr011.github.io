@@ -3404,7 +3404,12 @@ function syncCatalogFields(p, entry){
       set("price", defaultPriceForCat(cat));
   }
 
-  var priceRaw = pickField(entry, ["price","basePrice"]);
+  /* shop-data의 price는 타임세일 중이면 이미 할인된 가격이라, 그대로 쓰면
+     saleState가 할인율을 한 번 더 적용한다(20,000→16,000→12,800).
+     일반 상품은 정상가인 basePrice를 우선한다. 세트는 price가 세트 가격이다. */
+  var priceRaw = (p.cat === "set")
+    ? pickField(entry, ["price","basePrice"])
+    : pickField(entry, ["basePrice","price"]);
   if(priceRaw !== undefined){
     var price = parsePriceField(priceRaw);
     if(price !== null)
