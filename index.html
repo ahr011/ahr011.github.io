@@ -1612,10 +1612,11 @@ var query = "";
    정한다. genres가 없거나 빈 상품은 '전체'에서만 보인다.
    딥링크 ?genre=인물 로 열면 해당 장르가 적용된 상태로 시작한다.
    ?code=, ?owner=1 과 함께 써도 서로 건드리지 않는다. */
-var GENRES = ["인물","스트릿","풍경","필름"];
+var GENRES = ["인물","스트릿","일상","필름"];
 var activeGenre = (function(){
   try{
     var g = new URLSearchParams(window.location.search).get("genre") || "";
+    if(g === "풍경") g = "일상"; /* 옛 딥링크 별칭 */
     return GENRES.indexOf(g) >= 0 ? g : "전체";
   }catch(e){ return "전체"; }
 })();
@@ -3556,8 +3557,13 @@ function syncCatalogFields(p, entry){
   /* 장르 분류: shop-data 상품의 genres 배열이 정본이다(관리자 수동 관리).
      아는 장르 이름만 남기고, 필드가 없으면 기존 값을 건드리지 않는다. */
   if(Array.isArray(entry.genres)){
-    var genres = entry.genres.map(function(g){ return String(g).trim(); })
-      .filter(function(g){ return GENRES.indexOf(g) >= 0; });
+    var genres = entry.genres.map(function(g){
+        g = String(g).trim();
+        return g === "풍경" ? "일상" : g; /* 옛 장르명 별칭 */
+      })
+      .filter(function(g, i, arr){
+        return GENRES.indexOf(g) >= 0 && arr.indexOf(g) === i;
+      });
     if(productGenres(p).join(",") !== genres.join(",")){
       p.genres = genres;
       changed = true;
