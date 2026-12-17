@@ -238,6 +238,22 @@
   .sort-btn{background:var(--panel);border:1px solid var(--line);color:var(--dim);
     border-radius:999px;padding:9px 15px;min-height:40px;font-size:14px;font-weight:600}
   .sort-btn.on{background:var(--amber);border-color:var(--amber);color:#241703;font-weight:800}
+  /* 장르 필터 칩 (인기순 행에 가볍게 얹음) */
+  .sortrow{flex-wrap:nowrap}
+  .genre-chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;
+    overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .genre-chips::-webkit-scrollbar{display:none}
+  .genre-chips[hidden]{display:none}
+  .genre-chips button{flex:none;background:transparent;border:1px solid var(--line);color:var(--dim);
+    border-radius:999px;padding:7px 13px;min-height:36px;font-size:13.5px;font-weight:600}
+  #sortPopular{flex:none;margin-left:auto}
+  .genre-chips[hidden] + #sortPopular{margin-left:0}
+  @media(max-width:560px){
+    .genre-chips{gap:5px}
+    .genre-chips button{padding:6px 10px;min-height:34px;font-size:13px}
+    #sortPopular{padding:8px 11px;min-height:36px;font-size:13px}
+  }
+  .genre-chips button.on{background:var(--text);border-color:var(--text);color:var(--bg);font-weight:800}
 
   .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:18px 0 8px}
   @media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
@@ -457,6 +473,7 @@
   </div>
 
   <div class="sortrow" id="sortRow">
+    <div class="genre-chips" id="genreChips" role="group" aria-label="장르 필터"></div>
     <button type="button" id="sortPopular" class="sort-btn on" aria-pressed="true">인기순 ✓</button>
   </div>
 
@@ -1591,6 +1608,35 @@ function syncCodesFromShopData(data){
 var cart = {};           // id -> true
 var activeCat = "all";
 var query = "";
+/* 장르 필터: 분류는 shop-data.json 상품의 genres 배열(관리자에서 수동 관리)이
+   정한다. genres가 없거나 빈 상품은 '전체'에서만 보인다.
+   딥링크 ?genre=인물 로 열면 해당 장르가 적용된 상태로 시작한다.
+   ?code=, ?owner=1 과 함께 써도 서로 건드리지 않는다. */
+var GENRES = ["인물","스트릿","풍경","필름"];
+var activeGenre = (function(){
+  try{
+    var g = new URLSearchParams(window.location.search).get("genre") || "";
+    return GENRES.indexOf(g) >= 0 ? g : "전체";
+  }catch(e){ return "전체"; }
+})();
+var shopDataLoaded = false;
+function genreFilterApplies(){
+  return activeCat==="all" || activeCat==="special" ||
+         activeCat==="season" || activeCat==="timesale";
+}
+function productGenres(p){
+  return (p && Array.isArray(p.genres)) ? p.genres : [];
+}
+function renderGenreChips(){
+  var box = document.getElementById("genreChips");
+  if(!box) return;
+  box.hidden = !genreFilterApplies();
+  box.innerHTML = ["전체"].concat(GENRES).map(function(g){
+    return '<button type="button" data-genre="'+esc(g)+'" class="'+
+      (activeGenre===g?"on":"")+'" aria-pressed="'+(activeGenre===g)+'">'+
+      esc(g)+'</button>';
+  }).join("");
+}
 var sortByPopular = true; // 인기순 토글 (기본 켜짐, 2025–2026 판매량 내림차순)
                           // sales2526 기본값이 PRODUCTS에 함께 들어 있어
                           // shop-data.json 로딩 전 첫 렌더링부터 인기순으로 보인다
@@ -2247,11 +2293,18 @@ function visible(){
     if(isSetProduct(p)) return false;
     /* 무료배포 프리셋은 공개 코드 적용 시 전체 탭에서만 보인다 */
     if(isFreeProduct(p)){
+      if(activeGenre!=="전체") return false;
       if(activeCat!=="all" || !freeRevealed()) return false;
       if(q && p.name.toLowerCase().indexOf(q)<0) return false;
       return true;
     }
     if(activeCat!=="all" && activeCat!=="timesale" && p.cat!==activeCat) return false;
+    /* 장르 필터는 프리셋(스페셜·시즌) 목록에만 적용한다.
+       캐논·니콘·패키지·세트 탭 구조는 그대로 둔다. */
+    if(activeGenre!=="전체" && genreFilterApplies()){
+      if(p.cat!=="special" && p.cat!=="season") return false;
+      if(productGenres(p).indexOf(activeGenre) < 0) return false;
+    }
     if(q && p.name.toLowerCase().indexOf(q)<0) return false;
     return true;
   });
@@ -2271,6 +2324,22 @@ function visible(){
         if(g !== 0) return g;
         var d = (Number(b.p.sales2526)||0) - (Number(a.p.sales2526)||0);
         return d !== 0 ? d : a.i - b.i;
+      })
+      .map(function(x){ return x.p; });
+  }
+  /* 인물 장르 정렬: 인물스냅 시리즈 먼저, 그다음 fix 있는 인물 프리셋,
+     나머지 인물 상품 순 (상담 추천 순서와 동일). 각 그룹 안에서는
+     위 인기순/기본 순서를 그대로 유지한다. */
+  if(activeGenre==="인물" && genreFilterApplies()){
+    function portraitTier(p){
+      if(/인물\s*스냅|portrait\s*snap/i.test(p.name)) return 0;
+      if(Number(p.fix) > 0) return 1;
+      return 2;
+    }
+    out = out.map(function(p,i){ return {p:p, i:i}; })
+      .sort(function(a,b){
+        var t = portraitTier(a.p) - portraitTier(b.p);
+        return t !== 0 ? t : a.i - b.i;
       })
       .map(function(x){ return x.p; });
   }
@@ -2301,6 +2370,7 @@ function placeholderHtml(p, detail){
     '<span class="ph-name">'+esc(p.name)+'</span></span>';
 }
 function renderGrid(){
+  renderGenreChips();
   /* 세트·일괄구매 탭에서만 세트·일괄구매 배너를 보여주고,
      상품 그리드와 검색창은 숨긴다. 다른 탭에서는 반대로 한다. */
   var isSets = activeCat==="sets";
@@ -2314,7 +2384,11 @@ function renderGrid(){
     document.getElementById("grid").innerHTML =
       (activeCat==="timesale" && !timeSaleProducts().length)
         ? '<div class="empty">진행 중인 타임세일 없음</div>'
-        : '<div class="empty">검색 결과 없음</div>';
+        : (activeGenre!=="전체" && !q)
+          ? '<div class="empty">'+(shopDataLoaded
+              ? esc(activeGenre)+' 장르 상품 없음'
+              : esc(activeGenre)+' 장르 상품 불러오는 중…')+'</div>'
+          : '<div class="empty">검색 결과 없음</div>';
     return;
   }
   document.getElementById("grid").innerHTML = list.map(function(p, idx){
@@ -2871,6 +2945,19 @@ document.addEventListener("click", function(e){
   if(add){ toggle(Number(add.getAttribute("data-add"))); return; }
   var det = e.target.closest("[data-detail]");
   if(det){ openDetail(Number(det.getAttribute("data-detail"))); return; }
+  var genreChip = e.target.closest("[data-genre]");
+  if(genreChip){
+    activeGenre = genreChip.getAttribute("data-genre");
+    /* 주소창의 genre만 바꾸고 code·owner 등 다른 파라미터는 그대로 둔다 */
+    try{
+      var u = new URL(window.location.href);
+      if(activeGenre==="전체") u.searchParams.delete("genre");
+      else u.searchParams.set("genre", activeGenre);
+      window.history.replaceState(window.history.state, "", u.toString());
+    }catch(err){}
+    renderGrid();
+    return;
+  }
   var cat = e.target.closest("[data-cat]");
   if(cat){ activeCat = cat.getAttribute("data-cat"); renderTabs(); renderGrid();
     if(activeCat==="sets"){
@@ -3391,7 +3478,7 @@ var CATALOG_FIELDS = ["name","title","productName","category","cat","price",
   "blogUrl","blog_url","blog","sampleUrl","sample_url","description","desc",
   "active","enabled","isActive","manual","isManual","fileCount","file_count",
   "img","thumbUrl","thumbnailUrl","imageUrl","thumb_url","renewed",
-  "originalPrice","setDiscountPercent","components","componentNames"];
+  "originalPrice","setDiscountPercent","components","componentNames","genres"];
 function isCatalogEntry(entry){ return fieldPresent(entry, CATALOG_FIELDS); }
 /* 실려 온 필드만 덮어쓴다. blogUrl:""처럼 빈 값으로 실린 샘플 링크와
    설명·섬네일은 지우지만, 필드가 아예 없으면 내장값을 그대로 둔다.
@@ -3466,6 +3553,17 @@ function syncCatalogFields(p, entry){
   if(imgRaw !== undefined && imgRaw !== null)
     set("img", cleanImageSrc(imgRaw));
 
+  /* 장르 분류: shop-data 상품의 genres 배열이 정본이다(관리자 수동 관리).
+     아는 장르 이름만 남기고, 필드가 없으면 기존 값을 건드리지 않는다. */
+  if(Array.isArray(entry.genres)){
+    var genres = entry.genres.map(function(g){ return String(g).trim(); })
+      .filter(function(g){ return GENRES.indexOf(g) >= 0; });
+    if(productGenres(p).join(",") !== genres.join(",")){
+      p.genres = genres;
+      changed = true;
+    }
+  }
+
   return changed;
 }
 function createProductFromEntry(id, entry, cat){
@@ -3474,7 +3572,7 @@ function createProductFromEntry(id, entry, cat){
            desc:"", blog:"", img:"", sales2526:0,
            active:true, manual:false, hidden:false, fileCount:0,
            components:[], componentNames:[], originalPrice:null, setPrice:null,
-           free:cat === "free"};
+           genres:[], free:cat === "free"};
   syncCatalogFields(p, entry);
   PRODUCTS.push(p);
   byId[id] = p;
@@ -4081,6 +4179,7 @@ function loadShopData(){
     if(!res.ok) throw new Error("shop-data.json not found");
     return res.json();
   }).then(function(data){
+    shopDataLoaded = true;
     applyDiscountNotice(data);
     applyDeliveryNotice(data);
     var changed = applyShopData(data);
@@ -4096,9 +4195,11 @@ function loadShopData(){
     /* shop-data.json이 없거나 읽기에 실패하면 페이지 안의 값을 그대로 둔다.
        저장된 코드는 지우지 않고 다음 로드에서 다시 복호화를 시도하며,
        새 코드는 검증할 수 없어 적용되지 않는다. */
+    shopDataLoaded = true;
     codesLoaded = true;
     if(codesReadyResolve) codesReadyResolve();
     startSaleTimer();
+    renderGrid();
   });
 }
 /* 페이지 안에 할인 정보가 함께 적혀 있는 경우도 그대로 반영한다 */
