@@ -673,19 +673,36 @@ function pruneCart(){
   Object.keys(cart).forEach(function(id){
     var p = byId[Number(id)];
     if(!p || !isActiveProduct(p) || p.cat === "bundle" ||
-       (isFreeProduct(p) && !freeRevealed())){
+       (isFreeProduct(p) && !isFreeRevealedProduct(p))){
       delete cart[id]; changed = true;
     }
   });
   return changed;
 }
 /* ---------- 무료배포 프리셋 ----------
-   무료 상품 정보는 공개 데이터에 없고, revealFree 코드의 암호문 안에
-   함께 들어 있다. 그 코드를 입력해 복호화에 성공했을 때만 전체 탭
-   목록 맨 위에 고정으로 나타난다. 코드를 해제하면 카드가 숨겨지고
-   장바구니에 담긴 무료배포 프리셋도 함께 빠진다. */
+   무료 상품 정보는 공개 데이터에 없고, 무료 공개 코드의 암호문 안에
+   프리셋별로 따로 들어 있다. 코드마다 revealFreeProductId와 그
+   프리셋 하나만 담은 freeProducts가 들어 있어, 입력한 코드의
+   프리셋만 전체 탭 목록 맨 위에 고정으로 나타난다. 다른 무료
+   프리셋은 보이지 않는다. 구버전 코드(revealFree:true에
+   freeProducts 하나)도 같은 방식으로 읽는다. 코드를 해제하면
+   카드가 숨겨지고 장바구니에 담긴 무료배포 프리셋도 함께 빠진다. */
 function isFreeProduct(p){ return !!(p && (p.free === true || p.cat === "free")); }
-function freeRevealed(){ return !!(typeof appliedCode !== "undefined" && appliedCode && appliedCode.revealFree); }
+function freeRevealed(){
+  return !!(typeof appliedCode !== "undefined" && appliedCode &&
+    (appliedCode.revealFree || appliedCode.revealFreeProductId));
+}
+/* 지금 적용된 코드가 공개한 무료 프리셋인지. 코드에 프리셋 id가
+   적혀 있으면 그 id만 공개하고, id가 없는 구버전 revealFree
+   코드에서만 동기화된 무료 프리셋을 그대로 공개한다. */
+function isFreeRevealedProduct(p){
+  if(!isFreeProduct(p) || !freeRevealed()) return false;
+  var ids = appliedCode.freeProductIds;
+  if(Array.isArray(ids) && ids.length) return ids.indexOf(p.id) >= 0;
+  if(appliedCode.revealFreeProductId)
+    return p.id === appliedCode.revealFreeProductId;
+  return true;
+}
 function removeFreeFromCart(){
   if(typeof cart === "undefined" || !cart) return false;
   var changed = false;
@@ -1028,6 +1045,11 @@ function badgesHtml(p){
    종료일시가 지나면 자동 해제된다. */
 var CODE_STORAGE_KEY = "sunfilm-discount-code-v1";
 var discountCodes = [];        /* shop-data.json에서 읽은 암호문 목록 {s, iv, d} */
+var shopDataFreeProducts = []; /* 구버전 shop-data 최상위 freeProducts·
+                                  products 안 무료 항목의 보관본. 코드
+                                  적용 전에는 목록에 넣지 않고, 코드
+                                  payload에 freeProducts가 없을 때만
+                                  그 코드의 프리셋을 골라 쓴다. */
 var pendingSavedCode = null;   /* 저장돼 있던 코드 (복호화 전까지 미적용) */
 var codeApplying = false;      /* 복호화 중 중복 제출 방지 */
 var codesLoaded = false;
@@ -1098,8 +1120,18 @@ function parseLimit(v, isCount){
   return n > 0 ? n : null;
 }
 function codeObjectOf(c){
+  var freeIds = [];
+  if(Array.isArray(c.freeProducts))
+    c.freeProducts.forEach(function(fp){
+      var fid = fp && typeof fp === "object" ? entryId(fp) : null;
+      if(fid && freeIds.indexOf(fid) < 0) freeIds.push(fid);
+    });
+  if(c.revealFreeProductId && freeIds.indexOf(c.revealFreeProductId) < 0)
+    freeIds.push(c.revealFreeProductId);
   return {code:String(c.code), percent:Number(c.percent) || 0,
-          revealFree:!!c.revealFree,
+          revealFree:!!(c.revealFree || c.revealFreeProductId),
+          revealFreeProductId:c.revealFreeProductId || null,
+          freeProductIds:freeIds,
           scope:normalizeScope(c.scope),
           minOrderAmount:parseLimit(c.minOrderAmount),
           maxDiscountAmount:parseLimit(c.maxDiscountAmount),
@@ -1223,26 +1255,41 @@ function codeCanApplyToGroup(cats){
 }
 /* 새로고침해도 유지: 저장소에는 코드 문자열만 두고(payload는 저장하지
    않는다), shop-data.json을 읽은 뒤 그 코드로 다시 복호화해 적용한다.
-   구형 저장 형식(코드 객체 JSON)이 남아 있어도 코드만 꺼내 쓴다. */
+   구형 저장 형식(코드 객체 JSON)이 남아 있어도 코드만 꺼내 쓴다.
+   주소에 ?code=코드가 있으면 그 코드가 저장된 코드보다 우선해
+   자동으로 적용된다(프리셋별 무료 공개 링크). */
 (function restoreSavedCode(){
-  /* 블로그 등 유입 링크의 ?code=XXX가 있으면 그 코드를 우선 적용한다.
-     해제하면 주소에서도 지워 일반 스토어로 돌아간다. */
-  try{
-    var urlCode = normalizeCode(new URLSearchParams(window.location.search).get("code") || "");
-    if(urlCode){ pendingSavedCode = urlCode; return; }
-  }catch(e){}
+  var code = "";
   var raw = codeStorageGet();
-  if(!raw) return;
-  var code = raw;
+  if(raw){
+    code = raw;
+    try{
+      var saved = JSON.parse(raw);
+      if(typeof saved === "string") code = saved;
+      else if(saved && typeof saved === "object") code = saved.code || "";
+    }catch(e){ /* 코드 문자열 그대로 저장된 경우 */ }
+  }
   try{
-    var saved = JSON.parse(raw);
-    if(typeof saved === "string") code = saved;
-    else if(saved && typeof saved === "object") code = saved.code || "";
-  }catch(e){ /* 코드 문자열 그대로 저장된 경우 */ }
+    var urlCode = new URLSearchParams(window.location.search).get("code");
+    if(urlCode && normalizeCode(urlCode)) code = urlCode;
+  }catch(e){}
   code = normalizeCode(code);
   if(code) pendingSavedCode = code;
   else codeStorageRemove();
 })();
+/* 코드를 해제하면 주소의 ?code=도 지워, 새로고침해도 다시
+   적용되지 않게 한다. 다른 주소 값(장르·유입 경로 등)은 남긴다. */
+function stripCodeParam(){
+  try{
+    var params = new URLSearchParams(window.location.search);
+    if(!params.has("code")) return;
+    params.delete("code");
+    var qs = params.toString();
+    window.history.replaceState(null, "",
+      window.location.pathname + (qs ? "?" + qs : "") +
+      window.location.hash);
+  }catch(e){}
+}
 function saveAppliedCode(){
   if(appliedCode) codeStorageSet(normalizeCode(appliedCode.code));
   else codeStorageRemove();
@@ -1311,10 +1358,21 @@ function codeEntryOf(entry, keyName){
   var minItemsRaw = pickField(entry, ["minItems","min_items",
     "minItemsPerOrder","minimumItems","최소구매개수"]);
   var revealRaw = pickField(entry, ["revealFree","reveal_free","freeReveal","무료공개"]);
+  /* 프리셋별 무료 공개 코드: revealFreeProductId가 공개할 프리셋
+     하나를 가리킨다. 구버전 코드는 revealFree:true만 있다. */
+  var revealIdRaw = pickField(entry,
+    ["revealFreeProductId","reveal_free_product_id","freeProductId",
+     "revealProductId"]);
+  var revealIdNum = Number(revealIdRaw);
+  var revealFreeProductId = isFinite(revealIdNum) && revealIdNum > 0 &&
+    Math.floor(revealIdNum) === revealIdNum ? revealIdNum : null;
   var revealFree = revealRaw === true || revealRaw === 1 ||
-    /^(true|yes|y|on)$/i.test(String(revealRaw).trim());
+    /^(true|yes|y|on)$/i.test(String(revealRaw).trim()) ||
+    !!revealFreeProductId ||
+    (Array.isArray(entry.freeProducts) && entry.freeProducts.length > 0);
   return {code:String(code).trim(), percent:percent, active:active,
           revealFree:revealFree,
+          revealFreeProductId:revealFreeProductId,
           scope:normalizeScope(scopeRaw),
           minOrderAmount:parseLimit(minOrderRaw),
           maxDiscountAmount:parseLimit(maxDiscountRaw),
@@ -1376,16 +1434,19 @@ function decryptCodePayload(entry, target){
     })
     .catch(function(){ return null; });
 }
-/* 비활성 코드, 유효기간 밖 코드는 사용할 수 없음 */
+/* 비활성 코드, 유효기간 밖 코드는 사용할 수 없음. 할인율 0%인
+   무료 공개 코드(revealFree 또는 revealFreeProductId)도 유효하다. */
 function isValidCodeEntry(c, now){
   now = now || Date.now();
-  return !!c && !!c.active && (c.percent > 0 || c.revealFree) &&
+  return !!c && !!c.active &&
+    (c.percent > 0 || c.revealFree || c.revealFreeProductId) &&
     !(c.startsAt && now < c.startsAt) &&
     !(c.endsAt && now >= c.endsAt);  /* 종료일시가 지나면 자동 만료 */
 }
 /* 입력 코드를 정규화해 암호문을 하나씩 복호화 시도한다. 성공하고
-   유효한 payload가 적용 코드가 되며, revealFree payload의
-   freeProducts도 함께 돌려준다. 전부 실패하면 null. */
+   유효한 payload가 적용 코드가 되며, 무료 공개 payload의
+   freeProducts도 함께 돌려준다. revealFreeProductId가 있으면
+   그 프리셋 하나만 남기고 나머지는 버린다. 전부 실패하면 null. */
 function decryptValidCode(raw){
   var target = normalizeCode(raw);
   if(!target) return Promise.resolve(null);
@@ -1397,23 +1458,46 @@ function decryptValidCode(raw){
       var entry = codeEntryOf(payload);
       if(!entry || normalizeCode(entry.code) !== target ||
          !isValidCodeEntry(entry)) return next();
-      entry.freeProducts = Array.isArray(payload.freeProducts)
+      var rawFree = Array.isArray(payload.freeProducts)
         ? payload.freeProducts : null;
+      if(rawFree && entry.revealFreeProductId)
+        rawFree = rawFree.filter(function(fp){
+          return !!fp && typeof fp === "object" &&
+            entryId(fp) === entry.revealFreeProductId;
+        });
+      entry.freeProducts = rawFree;
       return entry;
     });
   }
   return next();
 }
-/* 복호화에 성공한 payload를 적용 코드로 삼는다. revealFree면 payload
-   안의 freeProducts로 무료 상품을 동기화해 공개하고, 아니면 장바구니의
-   무료 상품을 뺀다. */
+/* 복호화에 성공한 payload를 적용 코드로 삼는다. 무료 공개 코드면
+   payload 안의 freeProducts(그 코드의 프리셋 하나)로 무료 상품을
+   동기화해 공개한다. payload에 freeProducts가 없는 구버전 코드는
+   보관해 둔 구버전 shop-data 무료 항목에서 그 프리셋만 골라 쓴다.
+   무료 공개가 아닌 코드면 장바구니의 무료 상품을 뺀다. 다른 코드로
+   바꾸면 이전 무료 프리셋은 동기화에서 비활성화되고 장바구니에서도
+   빠진다. */
 function applyDecryptedCode(found){
+  var freeList = Array.isArray(found.freeProducts) ? found.freeProducts : [];
+  if((found.revealFree || found.revealFreeProductId) &&
+     !freeList.length && shopDataFreeProducts.length)
+    freeList = shopDataFreeProducts.filter(function(fp){
+      return !!fp && typeof fp === "object" &&
+        (!found.revealFreeProductId ||
+         entryId(fp) === found.revealFreeProductId);
+    });
+  /* 코드 하나는 무료 프리셋 하나만 공개한다. id가 없는 구버전
+     payload·보관본에 여러 개가 섞여 있어도 첫 하나만 쓴다. */
+  if((found.revealFree || found.revealFreeProductId) && freeList.length > 1)
+    freeList = freeList.slice(0, 1);
+  found.freeProducts = freeList;
   appliedCode = codeObjectOf(found);
   pendingSavedCode = null;
   saveAppliedCode();
   scheduleCodeExpiry();
   if(appliedCode.revealFree)
-    syncFreeProducts({freeProducts:found.freeProducts || []});
+    syncFreeProducts({freeProducts:freeList});
   else
     removeFreeFromCart();
 }
@@ -1422,25 +1506,19 @@ function refreshDetailIfOpen(){
      !document.getElementById("detailOv").classList.contains("open")) return;
   var p = byId[currentDetailId];
   /* 비활성화·삭제 동기화나 코드 해제로 상품이 숨겨지면 상세 창도 닫는다 */
-  if(!isActiveProduct(p) || (isFreeProduct(p) && !freeRevealed())){
-    closeOverlay("detailOv");
+  if(!isActiveProduct(p) || (isFreeProduct(p) && !isFreeRevealedProduct(p))){
+    document.getElementById("detailOv").classList.remove("open");
     currentDetailId = null;
     return;
   }
   openDetail(currentDetailId);
 }
 function clearAppliedCode(){
-  try{
-    var u = new URL(window.location.href);
-    if(u.searchParams.has("code")){
-      u.searchParams.delete("code");
-      history.replaceState(null, "", u.pathname + u.search + u.hash);
-    }
-  }catch(e){}
   appliedCode = null;
   pendingSavedCode = null;
   removeFreeFromCart();
   saveAppliedCode();
+  stripCodeParam();
   if(codeExpiryTimer){ clearTimeout(codeExpiryTimer); codeExpiryTimer = null; }
 }
 function expireAppliedCode(){
@@ -1495,14 +1573,20 @@ function renderCodeBox(){
     var hasDiscount = appliedCode.percent > 0;
     var appliedHtml;
     if(appliedCode.revealFree){
-      /* 무료 공개 코드는 크게 알린다. 할인율 0%면 할인 표시는 하지 않는다 */
+      /* 무료 공개 코드는 크게 알린다. 할인율 0%면 할인 표시는 하지 않는다.
+         프리셋별 코드이므로 공개된 프리셋 이름을 함께 보여준다. */
+      var freeNames = (appliedCode.freeProductIds || [])
+        .map(function(fid){ return byId[fid] && byId[fid].name; })
+        .filter(Boolean);
       appliedHtml =
         '<div class="code-applied"><span class="code-check'+(pending ? " pending" : "")+
           '" aria-hidden="true">'+(pending ? "!" : "✓")+'</span>'+
         '<span><span class="code-free-title">무료 프리셋 공개</span>'+
         '<span class="code-free-sub">할인코드 <b>'+esc(appliedCode.code)+'</b> 적용됨'+
           (hasDiscount ? ' · '+rateLabel(appliedCode.percent)+'% 할인' : '')+
-          ' · 전체 탭 맨 위 무료 프리셋 담기 가능</span></span></div>';
+          ' · 전체 탭 맨 위 '+
+          (freeNames.length ? esc(freeNames.join(", "))+" " : "무료 프리셋 ")+
+          '담기 가능</span></span></div>';
     } else {
       appliedHtml =
         '<div class="code-applied"><span class="code-check'+(pending ? " pending" : "")+
@@ -1551,6 +1635,13 @@ function initCodeBox(){
         return;
       }
       applyDecryptedCode(found);
+      /* 직접 입력한 코드가 주소의 ?code=와 다르면 주소 쪽을 지워,
+         새로고침 때 옛 코드로 되돌아가지 않게 한다. */
+      try{
+        var paramCode = new URLSearchParams(window.location.search).get("code");
+        if(paramCode && normalizeCode(paramCode) !== appliedCode.code)
+          stripCodeParam();
+      }catch(e){}
       renderCodeBox();
       renderAll();
       refreshDetailIfOpen();
@@ -1586,6 +1677,7 @@ function initCodeBox(){
    가격·목록 변화 여부를 Promise로 돌려준다. */
 function syncCodesFromShopData(data){
   discountCodes = extractCodes(data);
+  captureShopDataFreeProducts(data);
   codesLoaded = true;
   var target = appliedCode ? appliedCode.code : pendingSavedCode;
   if(!target) return Promise.resolve(false);
@@ -1598,6 +1690,7 @@ function syncCodesFromShopData(data){
       pendingSavedCode = null;
       removeFreeFromCart();
       codeStorageRemove();
+      stripCodeParam();
       if(codeExpiryTimer){ clearTimeout(codeExpiryTimer); codeExpiryTimer = null; }
       renderCodeBox();
     }
@@ -2295,7 +2388,7 @@ function visible(){
     /* 무료배포 프리셋은 공개 코드 적용 시 전체 탭에서만 보인다 */
     if(isFreeProduct(p)){
       if(activeGenre!=="전체") return false;
-      if(activeCat!=="all" || !freeRevealed()) return false;
+      if(activeCat!=="all" || !isFreeRevealedProduct(p)) return false;
       if(q && p.name.toLowerCase().indexOf(q)<0) return false;
       return true;
     }
@@ -2416,7 +2509,7 @@ function renderGrid(){
 var currentDetailId = null;
 function openDetail(id){
   var p = byId[id]; if(!p || !isActiveProduct(p)) return;
-  if(isFreeProduct(p) && !freeRevealed()) return;
+  if(isFreeProduct(p) && !isFreeRevealedProduct(p)) return;
   currentDetailId = id;
   if(isSetProduct(p)){ openSetDetail(p); return; }
   var inCart = !!cart[p.id];
@@ -2752,7 +2845,7 @@ function renderAll(){
 function toggle(id){
   var product = byId[id];
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
-     (isFreeProduct(product) && !freeRevealed())) return;
+     (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
   if(cart[id]){ delete cart[id]; clearPreferredBulkForIds([id]); }
   else cart[id]=true;
   renderAll();
@@ -3948,9 +4041,39 @@ function applyDeliveryNotice(data){
   if(!text) return;
   el.textContent = text;
 }
-/* 무료배포 상품 동기화: revealFree 코드 payload 안의
-   freeProducts([{id, name, price:0, free:true, fix, fileCount, active,
-   blogUrl}])를 상품 목록에 넣는다. 공개 데이터(shop-data.json)의
+/* 구버전 shop-data 보관: 최상위 freeProducts나 products 안의 무료
+   항목이 있어도 상품 목록에는 만들지 않고 보관만 한다. 새 구조
+   (최상위 freeProducts 빈 배열, products에 무료 항목 없음)에서는
+   보관본도 비워진다. 보관본은 코드 payload에 freeProducts가 없는
+   구버전 revealFree 코드를 적용할 때만 그 프리셋을 골라 쓴다. */
+function captureShopDataFreeProducts(data){
+  if(!data || typeof data !== "object" || Array.isArray(data)) return;
+  var captured = null;
+  if(Array.isArray(data.freeProducts))
+    captured = data.freeProducts.filter(function(entry){
+      return !!entry && typeof entry === "object" && !!entryId(entry);
+    });
+  var list = data.products || data.items || data.data;
+  if(Array.isArray(list))
+    list.forEach(function(entry){
+      if(!entry || typeof entry !== "object") return;
+      if(normalizeCategory(pickField(entry, ["category","cat"])) !== "free")
+        return;
+      var id = entryId(entry);
+      if(!id) return;
+      if(captured === null) captured = shopDataFreeProducts.slice();
+      var at = -1;
+      captured.forEach(function(fp, i){ if(entryId(fp) === id) at = i; });
+      if(at >= 0) captured[at] = entry;
+      else captured.push(entry);
+    });
+  if(captured !== null) shopDataFreeProducts = captured;
+}
+/* 무료배포 상품 동기화: 무료 공개 코드 payload 안의
+   freeProducts([{id, name, category:"free", price:0, free:true, fix,
+   fileCount, blogUrl, description, manual}])를 상품 목록에 넣는다.
+   payload에 없는 무료 상품은 비활성화해 다른 프리셋의 코드로
+   바꿔도 이전 프리셋이 남지 않는다. 공개 데이터(shop-data.json)의
    products 배열에 free 상품이 들어와도 일반 목록에는 만들지 않는다.
    코드를 해제하면 visible()에서 걸러져 화면 어디에도 보이지 않고
    장바구니에서도 빠진다. 비활성(active:false)이거나 payload 목록에서
