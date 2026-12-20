@@ -2183,8 +2183,27 @@ function totals(){
   var dNewSets = setDiscs.reduce(function(sum, info){
     return sum + info.extra;
   }, 0);
-  var disc = dItem+dCode+dBulk+dSet+dNewSets;
-  return {sub:sub, disc:disc, total:sub-disc, bundleAll:bundleAll,
+  /* 중복 구성 추가 할인: 단품으로 담은 프리셋이 함께 담은 패키지(세트)
+     구성에도 있으면 그 단품 가격만큼 빼서 두 번 내지 않게 한다.
+     단품에 개별 할인·코드 할인이 붙었으면 할인 후 실가격만큼만 뺀다. */
+  var overlapIds = [], dOverlap = 0;
+  if(cartSets.length){
+    var compSet = {};
+    cartSets.forEach(function(sp){
+      setComponentIds(sp).forEach(function(cid){ compSet[cid] = true; });
+    });
+    cartIds().forEach(function(id){
+      var p = byId[id];
+      if(!p || isSetProduct(p) || !compSet[id] || p.price <= 0) return;
+      var sale = saleState(p);
+      var net = p.price - Math.max(sale ? sale.off : 0, codeAlloc[id] || 0);
+      if(net > 0){ overlapIds.push(id); dOverlap += net; }
+    });
+  }
+  var disc = dItem+dCode+dBulk+dSet+dNewSets+dOverlap;
+  if(sub - disc < 0){ dOverlap -= (disc - sub); disc = sub; }
+  return {sub:sub, disc:disc, total:sub-disc, dOverlap:dOverlap,
+          overlapIds:overlapIds, bundleAll:bundleAll,
           setAll:setAll, setN:setN, specialAll:specialAll,
           dItem:dItem, itemN:itemN, dCode:dCode, codeN:codeN,
           codeItemN:codeItemN, codeGroups:codeGroups, codeAlloc:codeAlloc,
@@ -2980,6 +2999,7 @@ function renderCart(){
   t.bulkDiscs.filter(function(i){
     return i.scope !== "special+season";
   }).forEach(bulkDiscRow);
+  if(t.dOverlap) rows += '<div class="r disc"><span>중복 구성 추가 할인! ('+t.overlapIds.length+'종 패키지에 포함)</span><span>−'+won(t.dOverlap)+'</span></div>';
   if(t.bundleAll) rows += '<div class="r disc"><span>'+esc(bundleOnlyText())+'</span><span>무료 포함</span></div>';
   rows += '<div class="r grand"><span>'+(isFreeOrder(t) ? "합계" : "입금 금액")+
     '</span><span>'+won(t.total)+'</span></div>';
@@ -3141,6 +3161,7 @@ function orderText(){
   t.bulkDiscs.filter(function(i){
     return i.scope !== "special+season";
   }).forEach(bulkDiscLine);
+  if(t.dOverlap) out.push("중복 구성 추가 할인 ("+t.overlapIds.length+"종 패키지에 포함): −"+won(t.dOverlap));
   out.push("입금 금액: "+won(t.total));
   if(!freeOrder) out.push("입금 계좌: "+BANK);
   out.push("입금자명: "+dep);
