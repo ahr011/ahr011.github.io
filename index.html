@@ -222,15 +222,43 @@
   .ec-save{margin-top:2px;color:#b7e4b7;font-size:13.5px;font-weight:800}
   .ec-btn{margin-top:10px;background:var(--amber);color:#241703;border:0;border-radius:11px;
     padding:10px 16px;min-height:42px;font-size:14.5px;font-weight:850;width:100%}
-  @media(min-width:960px){
-    /* PC: 한 줄 전체가 아니라 카드 2칸 너비만 차지하고,
-       옆 2칸에는 프리셋 카드가 이어져 보이게 한다 */
+  @media(min-width:641px){
+    /* PC: 블록 전체가 프리셋 카드 2칸 × 1줄 안에 들어간다.
+       제목·안내를 한 줄로 합치고 두 패키지를 나란히 압축해
+       옆 칸에는 프리셋 카드가 같은 줄로 이어져 보이게 한다 */
     .grid{grid-auto-flow:dense}
-    .grid .entry-compare{grid-column:span 2;grid-row:span 2;margin:0;
-      display:flex;flex-direction:column}
-    .grid .entry-compare .ec-grid{flex:1}
-    .grid .entry-compare .ec-card{display:flex;flex-direction:column}
-    .grid .entry-compare .ec-save{margin-top:auto;padding-top:6px}
+    .grid .entry-compare{grid-column:span 2;grid-row:span 1;margin:0;
+      padding:8px 10px;display:grid;grid-template-columns:auto 1fr;
+      grid-template-rows:auto 1fr auto;column-gap:10px;align-items:center;min-width:0}
+    .grid .entry-compare h2{font-size:16px;line-height:1.2;white-space:nowrap}
+    .grid .entry-compare .ec-sub{margin:0;font-size:11px;line-height:1.35;
+      text-align:right;word-break:keep-all}
+    .grid .entry-compare .ec-sub br{display:none}
+    .grid .entry-compare .ec-grid{grid-column:1/-1;gap:7px;margin-top:6px;min-width:0}
+    .grid .entry-compare .ec-card{padding:6px 8px;border-radius:10px;min-width:0;
+      display:flex;flex-direction:column;align-items:flex-start}
+    .grid .entry-compare .ec-tag{font-size:10.5px;padding:2px 7px}
+    .grid .entry-compare .ec-card h3{margin:4px 0 2px;font-size:12.5px;line-height:1.25}
+    .grid .entry-compare .ec-card p{font-size:10px;line-height:1.3}
+    .grid .entry-compare .ec-price{margin-top:3px;line-height:1.15}
+    .grid .entry-compare .ec-price s{font-size:10.5px;margin-right:5px}
+    .grid .entry-compare .ec-price strong{font-size:17px}
+    .grid .entry-compare .ec-save{margin-top:auto;padding-top:2px;
+      font-size:10.5px;line-height:1.3}
+    .grid .entry-compare .ec-btn{grid-column:1/-1;margin-top:6px;min-height:28px;
+      padding:4px 12px;font-size:12.5px;border-radius:9px}
+  }
+  @media(min-width:960px){
+    /* 넓은 PC에서는 카드 1줄 높이(약 258px 이상)에 맞춰 조금만 키운다 */
+    .grid .entry-compare{padding:10px 11px}
+    .grid .entry-compare h2{font-size:16.5px}
+    .grid .entry-compare .ec-sub{font-size:11.5px}
+    .grid .entry-compare .ec-card{padding:8px 9px}
+    .grid .entry-compare .ec-card h3{font-size:13.5px}
+    .grid .entry-compare .ec-card p{font-size:11px}
+    .grid .entry-compare .ec-price strong{font-size:18px}
+    .grid .entry-compare .ec-save{font-size:11px}
+    .grid .entry-compare .ec-btn{min-height:32px;font-size:13px}
   }
   @media(max-width:640px){
     /* 모바일: 블록이 화면을 다 차지하면 목록이 끝난 것처럼 보인다.
