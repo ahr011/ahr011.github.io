@@ -3028,7 +3028,7 @@ function renderCart(){
 }
 
 function renderAll(){
-  if(orderSending && orderSnapshot) cart = Object.assign({}, orderSnapshot);
+  if((orderSending || orderDone) && orderSnapshot) cart = Object.assign({}, orderSnapshot);
   pruneCart();
   if(appliedCode) renderCodeBox();
   renderSet(); renderBulk(); renderTabs(); renderGrid(); renderCartBar(); renderCart();
@@ -3036,6 +3036,7 @@ function renderAll(){
 
 function toggle(id){
   if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
+  if(orderDone){ toast("접수 완료 · 확인하고 닫아주세요"); return; }
   var product = byId[id];
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
      (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
@@ -3225,10 +3226,21 @@ function toast(msg){
    실제 주문 내용이 어긋난다. 캡처 단계에서 막아야 버튼별 처리까지 닿지 않는다.
    문의하기 링크는 그대로 쓸 수 있다. */
 document.addEventListener("click", function(e){
-  if(orderSending && e.target.closest("button")){
+  var btn = e.target.closest("button");
+  if(!btn) return;
+  if(orderSending){
     e.preventDefault();
     e.stopPropagation();
     toast("접수 중입니다 · 잠시만 기다려주세요");
+  }else if(typeof orderDone !== "undefined" && orderDone &&
+      btn.id !== "buyNow" && btn.id !== "newOrder" && btn.id !== "copyAcctDone" &&
+      btn.id !== "openCart"){
+    /* 접수 완료 뒤에도 확인하고 닫기 전까지는 목록·금액을 바꾸지 못하게 막는다.
+       완료 화면 금액과 장바구니 금액이 어긋나면 구매자가 헷갈린다.
+       openCart는 Esc·뒤로가기로 창을 닫았을 때 다시 열어 확인하고 닫을 수 있게 허용한다. */
+    e.preventDefault();
+    e.stopPropagation();
+    toast("접수 완료 · 확인하고 닫아주세요");
   }
 }, true);
 document.addEventListener("click", function(e){
@@ -3321,8 +3333,8 @@ document.addEventListener("click", function(e){
     closeBrandNotice(); return;
   }
   if(e.target.closest("[data-close]") || e.target.classList.contains("overlay")){
-    if(orderSending && (e.target.id === "cartOv" || e.target.closest("#cartOv"))){
-      toast("접수 중입니다 · 창을 닫지 마세요");
+    if((orderSending || orderDone) && (e.target.id === "cartOv" || e.target.closest("#cartOv"))){
+      toast(orderSending ? "접수 중입니다 · 창을 닫지 마세요" : "접수 완료 · 확인하고 닫아주세요");
       return;
     }
     closeAllOverlays();
@@ -3603,7 +3615,8 @@ function submitOrder(){
     }catch(e){}
     showOrderDone();
     orderSending = false;
-    orderSnapshot = null;
+    /* orderSnapshot은 확인하고 닫기(resetOrder) 전까지 유지해서
+       완료 화면이 떠 있는 동안 장바구니가 바뀌지 않게 한다. */
   }
   function trySend(){
     return sendOnce().then(function(){
