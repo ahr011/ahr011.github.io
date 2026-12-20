@@ -202,6 +202,11 @@
   .entry-compare{margin:22px 0 4px;background:#241a08;border:1px solid #6b4d0d;
     border-radius:var(--radius);padding:20px}
   .entry-compare[hidden]{display:none}
+  /* 단품 목록 중간(첫 구간 아래)에 끼워 넣어 실제로 지나며 보게 한다 */
+  .grid .entry-compare{grid-column:1/-1;margin:6px 0 2px}
+  .badge.pkg{background:#14532d;color:#bbf7d0}
+  .card.inpkg{border-color:#2f7d4f}
+  .add.pkg{background:#14532d;color:#dcfce7}
   .entry-compare h2{margin:0;font-size:clamp(20px,3.4vw,26px);line-height:1.3;letter-spacing:-.01em}
   .entry-compare .ec-sub{margin:7px 0 0;color:var(--dim);font-size:14.5px;line-height:1.65}
   .entry-compare .ec-sub b{color:var(--text)}
@@ -845,6 +850,19 @@ function setRateOf(p){
 }
 function setComponentIds(p){
   return (p && Array.isArray(p.components)) ? p.components : [];
+}
+/* 장바구니에 담긴 패키지(세트)의 구성 단품 id -> 패키지 이름.
+   단품 카드에 '패키지에 포함·담김' 표시를 하기 위한 표시 전용 판정이며
+   장바구니 계산·할인코드 적용 로직은 건드리지 않는다. */
+function cartPackageIncludes(){
+  var map = {};
+  newSetProducts().forEach(function(pkg){
+    if(!cart[pkg.id]) return;
+    setComponentIds(pkg).forEach(function(id){
+      if(!map[id]) map[id] = pkg.name;
+    });
+  });
+  return map;
 }
 function setComponentNames(p){
   var ids = setComponentIds(p);
@@ -2533,6 +2551,7 @@ function renderGrid(){
   document.getElementById("entryCompare").hidden = isSets;
   if(isSets) return;
   var list = visible();
+  var pkgInc = cartPackageIncludes();
   if(!list.length){
     document.getElementById("grid").innerHTML =
       (activeCat==="timesale" && !timeSaleProducts().length)
@@ -2542,26 +2561,39 @@ function renderGrid(){
               ? esc(activeGenre)+' 장르 상품 없음'
               : esc(activeGenre)+' 장르 상품 불러오는 중…')+'</div>'
           : '<div class="empty">검색 결과 없음</div>';
+    var ecEmpty = document.getElementById("entryCompare");
+    document.getElementById("grid").appendChild(ecEmpty);
     return;
   }
-  document.getElementById("grid").innerHTML = list.map(function(p, idx){
+  var gridEl = document.getElementById("grid");
+  var ecEl = document.getElementById("entryCompare");
+  if(ecEl.parentNode === gridEl) gridEl.after(ecEl);
+  gridEl.innerHTML = list.map(function(p, idx){
     if(isFreeProduct(p)) return freeCardHtml(p);
     var inCart = !!cart[p.id];
+    var inPkg = !inCart && pkgInc[p.id];
     var badges = badgesHtml(p);
+    if(inPkg) badges += '<span class="badge pkg">패키지에 포함·담김</span>';
     var action = p.cat==="bundle"
       ? '<span class="price free">전용 프리셋</span>'
       : priceHtml(p)+
-        '<button type="button" class="add'+(inCart?" on":"")+'" data-add="'+p.id+'">'+(inCart?"담김 ✓":"담기")+'</button>';
+        '<button type="button" class="add'+(inCart?" on":inPkg?" pkg":"")+'" data-add="'+p.id+'"'+
+        (inPkg?' title="'+esc(inPkg)+'에 포함돼 있어요. 따로 담으면 중복돼요"':"")+'>'+
+        (inCart?"담김 ✓":inPkg?"패키지 포함 ✓":"담기")+'</button>';
     var thumb = p.img
       ? '<img src="'+esc(p.img)+'" alt="'+esc(p.name)+' 샘플 사진" width="320" height="240" decoding="async" loading="'+(idx<4?"eager":"lazy")+'"'+(idx<4?' fetchpriority="high"':"")+' data-thumb-img data-product-id="'+p.id+'">'
       : placeholderHtml(p, false);
     var head = '<button type="button" class="thumb" data-detail="'+p.id+'" aria-label="'+
       esc(p.name)+' 자세히 보기">'+thumb+
       (badges?'<span class="badges">'+badges+'</span>':"")+'</button>';
-    return '<article class="card'+(inCart?" incart":"")+'">'+head+
+    return '<article class="card'+(inCart?" incart":inPkg?" inpkg":"")+'">'+head+
       '<div class="meta"><div class="name">'+esc(p.name)+'</div>'+saleTimerHtml(p)+
       '<div class="row">'+action+'</div></div></article>';
   }).join("");
+  /* 입문 패키지 비교: 맨 아래가 아니라 단품 목록 첫 구간(8종) 아래에
+     넣어 구매자가 실제로 지나며 보게 한다. 상단은 그대로 깨끗하게 둔다. */
+  if(gridEl.children.length > 8) gridEl.insertBefore(ecEl, gridEl.children[8]);
+  else gridEl.appendChild(ecEl);
 }
 
 /* ---------- 상세 ---------- */
@@ -2597,6 +2629,9 @@ function openDetail(id){
         : " · "+won(p.price)))+(p.renewed?" · 리뉴얼":"")+'</p>'+
     saleTimerHtml(p)+
     bundleLine+fixLine+
+    (!inCart && cartPackageIncludes()[p.id]
+      ? '<p class="desc"><b class="now">담은 패키지('+esc(cartPackageIncludes()[p.id])+
+        ')에 포함돼 있어요.</b> 따로 담으면 중복돼요.</p>' : "")+
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">'+
       (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플 더 보기 ↗")+'</a>':"")+
@@ -2951,6 +2986,10 @@ function toggle(id){
   renderAll();
   var p = byId[id];
   var msg = cart[id] ? p.name+" 담음" : p.name+" 제외";
+  if(cart[id] && !isSetProduct(p)){
+    var dupPkg = cartPackageIncludes()[id];
+    if(dupPkg) msg += " · 담은 패키지("+dupPkg+")에 이미 포함돼 있어 중복이에요";
+  }
   var progress = codeProgressState();
   if(progress){
     if(progress.itemsMet && progress.orderMet)
