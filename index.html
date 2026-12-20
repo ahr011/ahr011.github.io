@@ -3488,12 +3488,13 @@ function submitOrder(){
   payload["referrer"] = attribution.referrer || "(없음)";
   function sendOnce(){
     submitAttempts++;
-    /* 전송 한 번에 20초까지만 기다린다. 응답이 없으면 끊고 바로 재전송해서
-       전체 대기가 60초를 넘지 않게 한다. 끊어도 서버 처리는 취소되지 않아
+    /* 전송 한 번에 40초까지 기다린다. FormSubmit 응답이 20초를 넘는 것이
+       확인돼(2026-12-20 실측, 20초 제한에서는 3회 모두 시간 초과) 올린 값이다.
+       응답이 없으면 끊고 한 번만 재전송해서 전체 대기가 80초를 넘지 않게 한다. 끊어도 서버 처리는 취소되지 않아
        중복 주문 메일이 갈 수 있고, 중복은 판매자 쪽 동일 주문 거르기로 처리한다. */
     var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var timeoutId = controller
-      ? setTimeout(function(){ controller.abort(); }, 20000) : null;
+      ? setTimeout(function(){ controller.abort(); }, 40000) : null;
     function clearSendTimeout(){ if(timeoutId) clearTimeout(timeoutId); }
     return fetch("https://formsubmit.co/ajax/"+encodeURIComponent(SELLER_EMAIL), {
       method: "POST",
@@ -3543,14 +3544,13 @@ function submitOrder(){
                     : "주문 접수 완료 · 입금 확인 후 파일 발송");
   }
   /* 전송이 실패해도 실패 화면은 보여주지 않는다. 응답만 실패하고 주문은
-     실제로 접수된 경우가 대부분이라, '접수 중' 상태를 유지한 채 최대
-     2번까지 자동 재전송하고, 전부 실패해도 접수 완료 화면(입금 안내 /
+     실제로 접수된 경우가 대부분이라, '접수 중' 상태를 유지한 채 한 번만 자동 재전송하고, 전부 실패해도 접수 완료 화면(입금 안내 /
      무료 발송 안내)을 그대로 보여준다. 중복 주문 메일은 판매자 쪽에서
      걸러낸다. */
   function finishSubmit(confirmed){
     clearInterval(sendingTimer);
     /* 접수 소요 시간만 GA4에 기록한다. 이메일·입금자명 등 개인정보는 보내지 않는다.
-       이 분포를 보고 전송별 시간 제한(20초) 값을 조정한다. */
+       이 분포를 보고 전송별 시간 제한(40초) 값을 조정한다. */
     try{
       if(typeof gtag === "function") gtag("event", "order_submit_timing", {
         duration_ms: Date.now() - submitStart,
@@ -3566,7 +3566,7 @@ function submitOrder(){
     return sendOnce().then(function(){
       finishSubmit(true);
     }, function(){
-      if(submitAttempts < 3) return trySend();
+      if(submitAttempts < 2) return trySend();
       finishSubmit(false);
     });
   }
