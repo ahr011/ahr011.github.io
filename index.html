@@ -3211,6 +3211,17 @@ function toast(msg){
 }
 
 /* ---------- 이벤트 ---------- */
+/* 주문 접수 중에는 구매 창 안 버튼(패키지 담기·빼기·비우기 등)을 막는다.
+   주문 내용은 이미 전송된 상태라, 중간에 장바구니가 바뀌면 화면 금액과
+   실제 주문 내용이 어긋난다. 캡처 단계에서 막아야 버튼별 처리까지 닿지 않는다.
+   문의하기 링크는 그대로 쓸 수 있다. */
+document.addEventListener("click", function(e){
+  if(orderSending && e.target.closest("#cartOv") && e.target.closest("button")){
+    e.preventDefault();
+    e.stopPropagation();
+    toast("접수 중입니다 · 잠시만 기다려주세요");
+  }
+}, true);
 document.addEventListener("click", function(e){
   var upsellSet = e.target.closest("[data-upsell-set]");
   if(upsellSet){
@@ -3452,6 +3463,9 @@ function submitOrder(){
   var subject = "[프리셋 주문] "+dep+"님 · "+t.n+"종 · "+won(t.total);
   orderSending = true;
   btn.disabled = true;
+  ["buyerEmail","depositor","memo"].forEach(function(id){
+    document.getElementById(id).disabled = true;
+  });
   err.style.display = "none";
   var submitStart = Date.now();
   var submitAttempts = 0;
