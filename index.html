@@ -717,6 +717,16 @@ function closeAllOverlays(){
 window.addEventListener("popstate", function(e){
   var depth = e.state && typeof e.state.overlayDepth === "number"
     ? e.state.overlayDepth : 0;
+  /* 주문 접수 중에는 뒤로 가기·가장자리 스와이프로 구매 창이 닫히지 않게 막는다.
+     계좌는 접수 확인 후에만 표시되므로, 창이 닫히면 주문만 도착하고
+     구매자가 계좌를 못 보는 상황이 생긴다. */
+  if(typeof orderSending !== "undefined" && orderSending &&
+     overlayStack.indexOf("cartOv") !== -1 &&
+     depth <= overlayStack.indexOf("cartOv")){
+    try{ history.pushState({overlayDepth: overlayStack.length}, ""); }catch(err){}
+    toast("접수 중입니다 · 창을 닫지 마세요");
+    return;
+  }
   while(overlayStack.length > depth){
     var id = overlayStack.pop();
     var el = document.getElementById(id);
@@ -3270,6 +3280,10 @@ document.addEventListener("click", function(e){
     closeBrandNotice(); return;
   }
   if(e.target.closest("[data-close]") || e.target.classList.contains("overlay")){
+    if(orderSending && (e.target.id === "cartOv" || e.target.closest("#cartOv"))){
+      toast("접수 중입니다 · 창을 닫지 마세요");
+      return;
+    }
     closeAllOverlays();
   }
 });
@@ -3417,8 +3431,15 @@ function submitOrder(){
   var subject = "[프리셋 주문] "+dep+"님 · "+t.n+"종 · "+won(t.total);
   orderSending = true;
   btn.disabled = true;
-  btn.textContent = "접수 중 · 최대 1분 소요";
   err.style.display = "none";
+  var submitStart = Date.now();
+  var submitAttempts = 0;
+  function updateSendingLabel(){
+    var sec = Math.floor((Date.now() - submitStart) / 1000);
+    btn.textContent = "접수 중 · " + sec + "초 · 창을 닫지 마세요";
+  }
+  updateSendingLabel();
+  var sendingTimer = setInterval(updateSendingLabel, 500);
   var payload = {
     _subject: subject,
     _replyto: email,
@@ -3440,14 +3461,28 @@ function submitOrder(){
   payload["utm_medium"] = attribution.utm_medium || "(없음)";
   payload["referrer"] = attribution.referrer || "(없음)";
   function sendOnce(){
+    submitAttempts++;
+    /* 전송 한 번에 20초까지만 기다린다. 응답이 없으면 끊고 바로 재전송해서
+       전체 대기가 60초를 넘지 않게 한다. 끊어도 서버 처리는 취소되지 않아
+       중복 주문 메일이 갈 수 있고, 중복은 판매자 쪽 동일 주문 거르기로 처리한다. */
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timeoutId = controller
+      ? setTimeout(function(){ controller.abort(); }, 20000) : null;
+    function clearSendTimeout(){ if(timeoutId) clearTimeout(timeoutId); }
     return fetch("https://formsubmit.co/ajax/"+encodeURIComponent(SELLER_EMAIL), {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: controller ? controller.signal : undefined
     }).then(function(res){
       return res.json().catch(function(){ return {}; }).then(function(data){
         if(!res.ok || String(data.success) !== "true") throw new Error("submit failed");
       });
+    }).then(function(){
+      clearSendTimeout();
+    }, function(err){
+      clearSendTimeout();
+      throw err;
     });
   }
   function showOrderDone(){
@@ -3486,14 +3521,34 @@ function submitOrder(){
      2번까지 자동 재전송하고, 전부 실패해도 접수 완료 화면(입금 안내 /
      무료 발송 안내)을 그대로 보여준다. 중복 주문 메일은 판매자 쪽에서
      걸러낸다. */
-  sendOnce()
-    .catch(function(){ return sendOnce(); })
-    .catch(function(){ return sendOnce(); })
-    .then(showOrderDone, showOrderDone)
-    .then(function(){ orderSending = false; });
+  function finishSubmit(confirmed){
+    clearInterval(sendingTimer);
+    /* 접수 소요 시간만 GA4에 기록한다. 이메일·입금자명 등 개인정보는 보내지 않는다.
+       이 분포를 보고 전송별 시간 제한(20초) 값을 조정한다. */
+    try{
+      if(typeof gtag === "function") gtag("event", "order_submit_timing", {
+        duration_ms: Date.now() - submitStart,
+        attempts: submitAttempts,
+        result: confirmed ? "confirmed" : "unconfirmed",
+        free_order: freeOrder ? 1 : 0
+      });
+    }catch(e){}
+    showOrderDone();
+    orderSending = false;
+  }
+  function trySend(){
+    return sendOnce().then(function(){
+      finishSubmit(true);
+    }, function(){
+      if(submitAttempts < 3) return trySend();
+      finishSubmit(false);
+    });
+  }
+  trySend();
 }
 document.addEventListener("keydown", function(e){
   if(e.key!=="Escape") return;
+  if(orderSending){ toast("접수 중입니다 · 창을 닫지 마세요"); return; }
   /* 주의 팝업이 떠 있으면 팝업만 닫고 구매 창은 남긴다 */
   var noticeOv = document.getElementById("noticeOv");
   if(noticeOv.classList.contains("open")){ closeOverlay("noticeOv"); return; }
