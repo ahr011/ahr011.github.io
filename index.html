@@ -3405,7 +3405,13 @@ function resetOrder(){
   box.classList.remove("show"); box.innerHTML = "";
   var btn = document.getElementById("buyNow");
   btn.disabled = false; btn.textContent = "구매하기";
-  closeOverlay("cartOv");
+  /* 접수 중 뒤로 가기를 막으며 history 항목이 하나 더 쌓일 수 있어,
+     closeOverlay의 history 이동만으로는 창이 안 닫히는 경우가 있다.
+     완료 후 닫기는 화면에서 직접 닫고 스택에서도 뺀다. */
+  var cartOvEl = document.getElementById("cartOv");
+  if(cartOvEl) cartOvEl.classList.remove("open");
+  var cartIdx = overlayStack.indexOf("cartOv");
+  if(cartIdx !== -1) overlayStack.splice(cartIdx, 1);
   renderAll();
 }
 /* 주문 접수 전 공통 확인: 할인코드 만료 여부와 입력값 검증.
