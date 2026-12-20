@@ -3478,6 +3478,11 @@ function submitOrder(){
         " · 적용 범위: "+(codeScopeLabel() || "없음")+
         (codeLimitLabel() ? " · "+codeLimitLabel() : "")+
         (t.codeCapped ? " · 최대 할인 금액 적용" : "")+" · −"+won(t.dCode)+")";
+  /* 재전송 중복 거르기용 식별번호: 한 번의 구매 클릭에서는 재전송해도
+     같은 번호를 보내고, 새 주문이면 새 번호가 된다. 판매자 쪽에서
+     같은 식별번호의 주문 메일은 하나로 처리한다. */
+  payload["주문 식별번호"] = "SF-" + Date.now().toString(36).toUpperCase() +
+    "-" + Math.random().toString(36).slice(2, 8).toUpperCase();
   payload["utm_source"] = attribution.utm_source || "(없음)";
   payload["utm_medium"] = attribution.utm_medium || "(없음)";
   payload["referrer"] = attribution.referrer || "(없음)";
