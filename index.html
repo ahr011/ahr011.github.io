@@ -2649,22 +2649,24 @@ function renderGrid(){
   if(isSets) return;
   var list = visible();
   var pkgInc = cartPackageIncludes();
+  var gridEl = document.getElementById("grid");
+  var ecEl = document.getElementById("entryCompare");
+  /* 비교 블록은 그리드 안에 끼워져 있으므로, innerHTML을 바꾸기 전에
+     반드시 그리드 밖으로 빼둔다. 안 그러면 검색 결과 없음 상태에서
+     블록이 삭제돼 이후 렌더링이 전부 실패한다. */
+  if(ecEl && ecEl.parentNode === gridEl) gridEl.after(ecEl);
   if(!list.length){
-    document.getElementById("grid").innerHTML =
+    gridEl.innerHTML =
       (activeCat==="timesale" && !timeSaleProducts().length)
         ? '<div class="empty">진행 중인 타임세일 없음</div>'
-        : (activeGenre!=="전체" && !q)
+        : (activeGenre!=="전체" && !query.trim())
           ? '<div class="empty">'+(shopDataLoaded
               ? esc(activeGenre)+' 장르 상품 없음'
               : esc(activeGenre)+' 장르 상품 불러오는 중…')+'</div>'
           : '<div class="empty">검색 결과 없음</div>';
-    var ecEmpty = document.getElementById("entryCompare");
-    document.getElementById("grid").appendChild(ecEmpty);
+    if(ecEl) gridEl.appendChild(ecEl);
     return;
   }
-  var gridEl = document.getElementById("grid");
-  var ecEl = document.getElementById("entryCompare");
-  if(ecEl.parentNode === gridEl) gridEl.after(ecEl);
   gridEl.innerHTML = list.map(function(p, idx){
     if(isFreeProduct(p)) return freeCardHtml(p);
     var inCart = !!cart[p.id];
