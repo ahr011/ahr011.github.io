@@ -197,6 +197,32 @@
   .set-comp li{padding:5px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
   .set-comp li:first-of-type{border-top:0}
 
+  /* 입문 패키지 비교: 단품 목록 아래 표시 전용 블록.
+     담기·코드 흐름은 건드리지 않고 할인 패키지 탭으로만 이동한다 */
+  .entry-compare{margin:22px 0 4px;background:#241a08;border:1px solid #6b4d0d;
+    border-radius:var(--radius);padding:20px}
+  .entry-compare[hidden]{display:none}
+  .entry-compare h2{margin:0;font-size:clamp(20px,3.4vw,26px);line-height:1.3;letter-spacing:-.01em}
+  .entry-compare .ec-sub{margin:7px 0 0;color:var(--dim);font-size:14.5px;line-height:1.65}
+  .entry-compare .ec-sub b{color:var(--text)}
+  .ec-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+  .ec-card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .ec-tag{display:inline-block;background:var(--amber);color:#241703;font-size:13px;font-weight:900;
+    line-height:1.25;padding:5px 11px;border-radius:999px}
+  .ec-card h3{margin:10px 0 6px;font-size:18px;line-height:1.35;word-break:keep-all}
+  .ec-card p{margin:0;color:var(--dim);font-size:14px;line-height:1.65}
+  .ec-price{margin-top:12px;white-space:nowrap}
+  .ec-price s{color:var(--dim);font-size:14.5px;margin-right:8px}
+  .ec-price strong{font-size:25px;font-weight:850;color:var(--amber2)}
+  .ec-save{margin-top:5px;color:#b7e4b7;font-size:14.5px;font-weight:800}
+  .ec-btn{margin-top:16px;background:var(--amber);color:#241703;border:0;border-radius:11px;
+    padding:13px 20px;min-height:48px;font-size:15.5px;font-weight:850;width:100%}
+  @media(max-width:640px){
+    .entry-compare{padding:16px}
+    .ec-grid{grid-template-columns:1fr}
+    .ec-price strong{font-size:23px}
+  }
+
   /* 오픈톡 문의하기 */
   .kakao-btn{display:inline-flex;align-items:center;gap:7px;background:#fee500;color:#191919;
     border-radius:10px;padding:10px 16px;min-height:42px;font-size:14.5px;font-weight:800;
@@ -502,6 +528,29 @@
   </section>
 
   <main class="grid" id="grid"></main>
+
+  <section class="entry-compare" id="entryCompare" aria-label="입문 패키지 비교">
+    <h2>입문 패키지 비교</h2>
+    <p class="ec-sub">시즌 단품 <b>10,000원</b> · 스페셜 단품 <b>20,000원</b><br>
+      여러 종을 쓸 계획이면 단품으로 담는 것보다 패키지가 저렴</p>
+    <div class="ec-grid">
+      <article class="ec-card">
+        <span class="ec-tag">30% 할인</span>
+        <h3>인기 시즌 프리셋 7종 패키지</h3>
+        <p>인기 시즌 프리셋 7종 + fix 12종 무료 포함<br>개당 7,000원</p>
+        <div class="ec-price"><s>70,000원</s><strong>49,000원</strong></div>
+        <div class="ec-save">단품 합계보다 21,000원 절약</div>
+      </article>
+      <article class="ec-card">
+        <span class="ec-tag">30% 할인</span>
+        <h3>스페셜+시즌 인기 믹스 8종 패키지</h3>
+        <p>스페셜 3종 + 시즌 5종 + fix 21종 무료 포함<br>개당 약 9,600원</p>
+        <div class="ec-price"><s>110,000원</s><strong>77,000원</strong></div>
+        <div class="ec-save">단품 합계보다 33,000원 절약</div>
+      </article>
+    </div>
+    <button type="button" class="ec-btn" data-cat="sets">할인 패키지에서 보기</button>
+  </section>
 
   <div class="footer-contact">
     <span>궁금한 점은 오픈톡 문의</span>
@@ -2473,6 +2522,7 @@ function renderGrid(){
   document.getElementById("grid").hidden = isSets;
   document.getElementById("searchRow").hidden = isSets;
   document.getElementById("sortRow").hidden = isSets;
+  document.getElementById("entryCompare").hidden = isSets;
   if(isSets) return;
   var list = visible();
   if(!list.length){
