@@ -1724,6 +1724,9 @@ function initCodeBox(){
   if(!box) return;
   box.addEventListener("submit", function(e){
     e.preventDefault();
+    if(typeof orderSending !== "undefined" && orderSending){
+      toast("접수 중입니다 · 잠시만 기다려주세요"); return;
+    }
     if(codeApplying) return;  /* 복호화 중 중복 클릭 방지 */
     var input = document.getElementById("codeInput");
     var raw = input ? input.value.trim() : "";
@@ -1769,6 +1772,9 @@ function initCodeBox(){
     });
   });
   box.addEventListener("click", function(e){
+    if(typeof orderSending !== "undefined" && orderSending){
+      toast("접수 중입니다 · 잠시만 기다려주세요"); return;
+    }
     if(e.target.closest("#codeRemove")){
       clearAppliedCode();
       renderCodeBox();
@@ -3022,12 +3028,14 @@ function renderCart(){
 }
 
 function renderAll(){
+  if(orderSending && orderSnapshot) cart = Object.assign({}, orderSnapshot);
   pruneCart();
   if(appliedCode) renderCodeBox();
   renderSet(); renderBulk(); renderTabs(); renderGrid(); renderCartBar(); renderCart();
 }
 
 function toggle(id){
+  if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
   var product = byId[id];
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
      (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
@@ -3211,12 +3219,13 @@ function toast(msg){
 }
 
 /* ---------- 이벤트 ---------- */
-/* 주문 접수 중에는 구매 창 안 버튼(패키지 담기·빼기·비우기 등)을 막는다.
+/* 주문 접수 중에는 모든 버튼(담기·빼기·비우기 확인·할인코드 해제 등)을 막는다.
+   비우기 확인 창처럼 구매 창 밖에 있는 버튼도 포함해야 장바구니가 비지 않는다.
    주문 내용은 이미 전송된 상태라, 중간에 장바구니가 바뀌면 화면 금액과
    실제 주문 내용이 어긋난다. 캡처 단계에서 막아야 버튼별 처리까지 닿지 않는다.
    문의하기 링크는 그대로 쓸 수 있다. */
 document.addEventListener("click", function(e){
-  if(orderSending && e.target.closest("#cartOv") && e.target.closest("button")){
+  if(orderSending && e.target.closest("button")){
     e.preventDefault();
     e.stopPropagation();
     toast("접수 중입니다 · 잠시만 기다려주세요");
@@ -3320,6 +3329,7 @@ document.addEventListener("click", function(e){
   }
 });
 document.getElementById("addSet").addEventListener("click", function(){
+  if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
   if(!setAvailable()) return;
   var done = SET_IDS.every(function(id){return cart[id];});
   SET_IDS.forEach(function(id){ if(done) delete cart[id]; else cart[id]=true; });
@@ -3369,6 +3379,7 @@ document.getElementById("clearCancel").addEventListener("click", function(){
   closeOverlay("clearOv");
 });
 document.getElementById("clearConfirm").addEventListener("click", function(){
+  if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
   cart = {};
   closeOverlay("clearOv");
   renderAll();
@@ -3381,11 +3392,15 @@ document.getElementById("clearConfirm").addEventListener("click", function(){
    구매자가 메일을 직접 작성·발송하는 단계는 없다. */
 var orderSending = false;
 var orderDone = false;
+var orderSnapshot = null; /* 접수 시작 시점 장바구니 고정본 */
 function resetOrder(){
-  cart = {}; orderDone = false;
+  cart = {}; orderDone = false; orderSnapshot = null;
   ["buyerEmail","depositor","memo"].forEach(function(id){
-    var el = document.getElementById(id); el.disabled = false; el.value = "";
+    var el = document.getElementById(id);
+    el.disabled = false; el.readOnly = false; el.style.opacity = ""; el.value = "";
   });
+  var codeInputEl = document.getElementById("codeInput");
+  if(codeInputEl){ codeInputEl.disabled = false; codeInputEl.style.opacity = ""; }
   var box = document.getElementById("orderSuccess");
   box.classList.remove("show"); box.innerHTML = "";
   var btn = document.getElementById("buyNow");
@@ -3462,10 +3477,16 @@ function submitOrder(){
   var dep = freeOrder ? "무료배포" : document.getElementById("depositor").value.trim();
   var subject = "[프리셋 주문] "+dep+"님 · "+t.n+"종 · "+won(t.total);
   orderSending = true;
+  orderSnapshot = Object.assign({}, cart);
   btn.disabled = true;
   ["buyerEmail","depositor","memo"].forEach(function(id){
-    document.getElementById(id).disabled = true;
+    var el = document.getElementById(id);
+    el.disabled = true; el.readOnly = true; el.style.opacity = "0.55";
   });
+  var codeInputEl = document.getElementById("codeInput");
+  if(codeInputEl){ codeInputEl.disabled = true; codeInputEl.style.opacity = "0.55"; }
+  var codeRemoveEl = document.getElementById("codeRemove");
+  if(codeRemoveEl) codeRemoveEl.disabled = true;
   err.style.display = "none";
   var submitStart = Date.now();
   var submitAttempts = 0;
@@ -3575,6 +3596,7 @@ function submitOrder(){
     }catch(e){}
     showOrderDone();
     orderSending = false;
+    orderSnapshot = null;
   }
   function trySend(){
     return sendOnce().then(function(){
