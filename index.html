@@ -2770,12 +2770,28 @@ function upsellHtml(t){
           : diff < 0
             ? won(-diff)+" 적게 "+presetSingles.length+"종 → "+n+"종"
             : "같은 금액으로 "+presetSingles.length+"종 → "+n+"종";
+        var compIds = setComponentIds(pkg);
+        var incNames = presetSingles.filter(function(q){
+          return compIds.indexOf(q.id) >= 0; })
+          .map(function(q){ return q.name; });
+        var missNames = presetSingles.filter(function(q){
+          return compIds.indexOf(q.id) < 0; })
+          .map(function(q){ return q.name; });
+        var incText = !missNames.length
+          ? '선택하신 '+incNames.join(', ')+' 모두 포함'
+          : !incNames.length
+            ? '선택하신 '+missNames.join(', ')+'는 포함되지 않아요'
+            : '선택하신 '+incNames.join(', ')+' 포함 · '+
+              missNames.join(', ')+'는 포함되지 않아요';
         return '<div class="row"><div class="info"><b>'+esc(pkg.name)+'</b> · '+
           won(price)+'<br><span class="diff">현재 '+won(t.total)+' · '+diffText+
+          '<br>'+esc(incText)+
           '</span></div><button type="button" data-package-swap="'+pkg.id+
-          '">이 패키지로 바꾸기</button></div>';
+          '">단품 빼고 바꾸기</button></div>';
       }).join("");
-      return '<div class="pkg-reco"><h3>패키지로 바꾸면</h3>'+rows+'</div>';
+      return '<div class="pkg-reco"><h3>패키지로 바꾸면</h3>'+
+        '<p class="diff" style="margin:0 0 4px">바꾸면 선택한 단품은 장바구니에서 빠지고 패키지만 담겨요.</p>'+
+        rows+'</div>';
     }
   }
   if(paid.length > 2) return "";
