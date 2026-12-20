@@ -428,6 +428,14 @@
   .upsell[hidden]{display:none}
   .upsell p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.55;word-break:keep-all}
   .upsell p b{color:var(--amber2)}
+  /* 장바구니 패키지 추천: 단품 2종 이상일 때 입문 패키지와 금액 비교 */
+  .pkg-reco{width:100%}
+  .pkg-reco h3{margin:0 0 8px;font-size:15px;color:var(--amber2)}
+  .pkg-reco .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #6b4d0d}
+  .pkg-reco .row:first-of-type{border-top:0}
+  .pkg-reco .info{flex:1;min-width:0;font-size:14px;line-height:1.55;word-break:keep-all}
+  .pkg-reco .info b{color:var(--amber2)}
+  .pkg-reco .diff{color:var(--dim);font-size:13px}
   .upsell button{flex:none;background:var(--amber);color:#241703;border:0;border-radius:10px;
     padding:11px 16px;min-height:44px;font-size:14.5px;font-weight:800;white-space:nowrap}
   label.f{display:block;margin:14px 0 0;font-size:14px;font-weight:700}
@@ -2741,9 +2749,36 @@ function upsellHtml(t){
   if(orderDone || orderSending) return "";
   var paid = cartIds().map(function(id){ return byId[id]; })
     .filter(function(p){ return p && !isFreeProduct(p) && p.cat !== "bundle"; });
-  if(paid.length < 1 || paid.length > 2) return "";
+  if(paid.length < 1) return "";
   if(!(t.total > 0)) return "";
   if(paid.some(isSetProduct)) return "";
+  /* 단품 2종 이상(프리셋): 입문 패키지 2종과 현재 금액 비교 추천.
+     패키지가 이미 담겨 있으면 위에서 숨겨진다. 표시만 추가하고
+     장바구니 계산·할인코드 적용 로직은 건드리지 않는다. */
+  var presetSingles = paid.filter(function(p){
+    return p.cat === "special" || p.cat === "season"; });
+  if(presetSingles.length >= 2){
+    var entryPkgs = [byId[176], byId[177]].filter(function(p){
+      return p && isSetProduct(p) && isActiveProduct(p) && !cart[p.id]; });
+    if(entryPkgs.length){
+      var rows = entryPkgs.map(function(pkg){
+        var price = effSetPrice(pkg);
+        var n = setComponentCount(pkg);
+        var diff = price - t.total;
+        var diffText = diff > 0
+          ? won(diff)+" 더 내면 "+presetSingles.length+"종 → "+n+"종"
+          : diff < 0
+            ? won(-diff)+" 적게 "+presetSingles.length+"종 → "+n+"종"
+            : "같은 금액으로 "+presetSingles.length+"종 → "+n+"종";
+        return '<div class="row"><div class="info"><b>'+esc(pkg.name)+'</b> · '+
+          won(price)+'<br><span class="diff">현재 '+won(t.total)+' · '+diffText+
+          '</span></div><button type="button" data-package-swap="'+pkg.id+
+          '">이 패키지로 바꾸기</button></div>';
+      }).join("");
+      return '<div class="pkg-reco"><h3>패키지로 바꾸면</h3>'+rows+'</div>';
+    }
+  }
+  if(paid.length > 2) return "";
   var paidIds = paid.map(function(p){ return p.id; });
   var setCand = newSetProducts().filter(function(p){
     if(cart[p.id]) return false;
@@ -3083,6 +3118,22 @@ document.addEventListener("click", function(e){
       cart[sp.id] = true;
       renderAll();
       toast(sp.name+" 세트로 담음");
+    }
+    return;
+  }
+  var pkgSwap = e.target.closest("[data-package-swap]");
+  if(pkgSwap){
+    var pp = byId[Number(pkgSwap.getAttribute("data-package-swap"))];
+    if(pp && isSetProduct(pp) && !cart[pp.id]){
+      cartIds().forEach(function(id){
+        var q = byId[id];
+        if(q && (q.cat === "special" || q.cat === "season") && !isSetProduct(q)){
+          delete cart[id]; clearPreferredBulkForIds([id]);
+        }
+      });
+      cart[pp.id] = true;
+      renderAll();
+      toast(pp.name+" 패키지로 바꿈");
     }
     return;
   }
