@@ -223,9 +223,21 @@
   .ec-btn{margin-top:16px;background:var(--amber);color:#241703;border:0;border-radius:11px;
     padding:13px 20px;min-height:48px;font-size:15.5px;font-weight:850;width:100%}
   @media(max-width:640px){
-    .entry-compare{padding:16px}
-    .ec-grid{grid-template-columns:1fr}
-    .ec-price strong{font-size:23px}
+    /* 모바일: 블록이 화면을 다 차지하면 목록이 끝난 것처럼 보인다.
+       두 패키지를 나란히 2열 요약으로 압축해 아래 프리셋이 이어져 보이게 한다 */
+    .entry-compare{padding:13px 12px}
+    .entry-compare h2{font-size:17px}
+    .entry-compare .ec-sub{margin-top:4px;font-size:12.5px;line-height:1.5;word-break:keep-all}
+    .ec-grid{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+    .ec-card{padding:10px 10px 9px;border-radius:10px;min-width:0}
+    .ec-tag{font-size:11px;padding:3px 8px}
+    .ec-card h3{margin:6px 0 3px;font-size:13.5px;line-height:1.35}
+    .ec-card p{font-size:11.5px;line-height:1.45}
+    .ec-price{margin-top:6px}
+    .ec-price s{font-size:11px;margin-right:4px}
+    .ec-price strong{font-size:16.5px}
+    .ec-save{margin-top:2px;font-size:11.5px;line-height:1.4;word-break:keep-all}
+    .ec-btn{margin-top:10px;padding:9px 12px;min-height:40px;font-size:13.5px;border-radius:9px}
   }
 
   /* 오픈톡 문의하기 */
@@ -553,7 +565,7 @@
   <section class="entry-compare" id="entryCompare" aria-label="입문 패키지 비교">
     <h2>입문 패키지 비교</h2>
     <p class="ec-sub">시즌 단품 <b>10,000원</b> · 스페셜 단품 <b>20,000원</b><br>
-      여러 종을 쓸 계획이면 단품으로 담는 것보다 패키지가 저렴</p>
+      여러 종을 쓸 계획이면 패키지가 저렴</p>
     <div class="ec-grid">
       <article class="ec-card">
         <span class="ec-tag">30% 할인</span>
