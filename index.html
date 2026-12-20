@@ -222,6 +222,16 @@
   .ec-save{margin-top:2px;color:#b7e4b7;font-size:13.5px;font-weight:800}
   .ec-btn{margin-top:10px;background:var(--amber);color:#241703;border:0;border-radius:11px;
     padding:10px 16px;min-height:42px;font-size:14.5px;font-weight:850;width:100%}
+  @media(min-width:960px){
+    /* PC: 한 줄 전체가 아니라 카드 2칸 너비만 차지하고,
+       옆 2칸에는 프리셋 카드가 이어져 보이게 한다 */
+    .grid{grid-auto-flow:dense}
+    .grid .entry-compare{grid-column:span 2;grid-row:span 2;margin:0;
+      display:flex;flex-direction:column}
+    .grid .entry-compare .ec-grid{flex:1}
+    .grid .entry-compare .ec-card{display:flex;flex-direction:column}
+    .grid .entry-compare .ec-save{margin-top:auto;padding-top:6px}
+  }
   @media(max-width:640px){
     /* 모바일: 블록이 화면을 다 차지하면 목록이 끝난 것처럼 보인다.
        두 패키지를 나란히 2열 요약으로 압축해 아래 프리셋이 이어져 보이게 한다 */
