@@ -2752,8 +2752,9 @@ function upsellHtml(t){
   if(paid.length < 1) return "";
   if(!(t.total > 0)) return "";
   if(paid.some(isSetProduct)) return "";
-  /* 단품 2종 이상(프리셋): 입문 패키지 2종과 현재 금액 비교 추천.
-     패키지가 이미 담겨 있으면 위에서 숨겨진다. 표시만 추가하고
+  /* 단품 2종 이상(프리셋): 선택한 단품은 그대로 두고 입문 패키지를
+     추가로 담는 업셀. 패키지에 포함된 단품은 중복됨을 명시하고,
+     포함되지 않은 단품은 그대로 유지됨을 명시한다. 표시·담기만 하고
      장바구니 계산·할인코드 적용 로직은 건드리지 않는다. */
   var presetSingles = paid.filter(function(p){
     return p.cat === "special" || p.cat === "season"; });
@@ -2764,33 +2765,30 @@ function upsellHtml(t){
       var rows = entryPkgs.map(function(pkg){
         var price = effSetPrice(pkg);
         var n = setComponentCount(pkg);
-        var diff = price - t.total;
-        var diffText = diff > 0
-          ? won(diff)+" 더 내면 "+presetSingles.length+"종 → "+n+"종"
-          : diff < 0
-            ? won(-diff)+" 적게 "+presetSingles.length+"종 → "+n+"종"
-            : "같은 금액으로 "+presetSingles.length+"종 → "+n+"종";
         var compIds = setComponentIds(pkg);
-        var incNames = presetSingles.filter(function(q){
-          return compIds.indexOf(q.id) >= 0; })
-          .map(function(q){ return q.name; });
-        var missNames = presetSingles.filter(function(q){
-          return compIds.indexOf(q.id) < 0; })
-          .map(function(q){ return q.name; });
-        var incText = !missNames.length
-          ? '선택하신 '+incNames.join(', ')+' 모두 포함'
-          : !incNames.length
-            ? '선택하신 '+missNames.join(', ')+'는 포함되지 않아요'
-            : '선택하신 '+incNames.join(', ')+' 포함 · '+
-              missNames.join(', ')+'는 포함되지 않아요';
+        var inc = presetSingles.filter(function(q){
+          return compIds.indexOf(q.id) >= 0; });
+        var miss = presetSingles.filter(function(q){
+          return compIds.indexOf(q.id) < 0; });
+        var incNames = inc.map(function(q){ return q.name; });
+        var missNames = miss.map(function(q){ return q.name; });
+        var dupAmt = inc.reduce(function(a,q){ return a + effPrice(q); }, 0);
+        var incText = !inc.length
+          ? esc('선택하신 '+missNames.join(', ')+'는 패키지에 없어 모두 그대로 유지돼요')
+          : esc('선택하신 '+incNames.join(', ')+'는 패키지에도 포함돼 있어 중복돼요')+
+            (dupAmt > 0 ? ' · 중복되는 '+won(dupAmt)+'만큼 이득이 줄어요' : '')+
+            (miss.length
+              ? '<br>'+esc(missNames.join(', '))+'는 패키지에 없어 그대로 유지돼요'
+              : '');
         return '<div class="row"><div class="info"><b>'+esc(pkg.name)+'</b> · '+
-          won(price)+'<br><span class="diff">현재 '+won(t.total)+' · '+diffText+
-          '<br>'+esc(incText)+
-          '</span></div><button type="button" data-package-swap="'+pkg.id+
-          '">단품 빼고 바꾸기</button></div>';
+          won(price)+'<br><span class="diff">현재 '+won(t.total)+'에 추가하면 약 '+
+          won(t.total + price)+' · 선택한 '+presetSingles.length+'종 그대로 + 패키지 '+n+'종'+
+          '<br>'+incText+
+          '</span></div><button type="button" data-package-add="'+pkg.id+
+          '">패키지 추가 담기</button></div>';
       }).join("");
-      return '<div class="pkg-reco"><h3>패키지로 바꾸면</h3>'+
-        '<p class="diff" style="margin:0 0 4px">바꾸면 선택한 단품은 장바구니에서 빠지고 패키지만 담겨요.</p>'+
+      return '<div class="pkg-reco"><h3>패키지도 함께 담으면</h3>'+
+        '<p class="diff" style="margin:0 0 4px">선택한 단품은 그대로 두고 패키지만 추가로 담아요.</p>'+
         rows+'</div>';
     }
   }
@@ -3137,19 +3135,13 @@ document.addEventListener("click", function(e){
     }
     return;
   }
-  var pkgSwap = e.target.closest("[data-package-swap]");
-  if(pkgSwap){
-    var pp = byId[Number(pkgSwap.getAttribute("data-package-swap"))];
+  var pkgAdd = e.target.closest("[data-package-add]");
+  if(pkgAdd){
+    var pp = byId[Number(pkgAdd.getAttribute("data-package-add"))];
     if(pp && isSetProduct(pp) && !cart[pp.id]){
-      cartIds().forEach(function(id){
-        var q = byId[id];
-        if(q && (q.cat === "special" || q.cat === "season") && !isSetProduct(q)){
-          delete cart[id]; clearPreferredBulkForIds([id]);
-        }
-      });
       cart[pp.id] = true;
       renderAll();
-      toast(pp.name+" 패키지로 바꿈");
+      toast(pp.name+" 추가 담음 · 선택한 단품은 그대로예요");
     }
     return;
   }
