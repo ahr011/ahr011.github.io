@@ -3534,13 +3534,58 @@ function submitOrder(){
   /* 재전송 중복 거르기용 식별번호: 한 번의 구매 클릭에서는 재전송해도
      같은 번호를 보내고, 새 주문이면 새 번호가 된다. 판매자 쪽에서
      같은 식별번호의 주문 메일은 하나로 처리한다. */
-  payload["주문 식별번호"] = "SF-" + Date.now().toString(36).toUpperCase() +
+  var orderRef = "SF-" + Date.now().toString(36).toUpperCase() +
     "-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+  payload["주문 식별번호"] = orderRef;
   payload["utm_source"] = attribution.utm_source || "(없음)";
   payload["utm_medium"] = attribution.utm_medium || "(없음)";
   payload["referrer"] = attribution.referrer || "(없음)";
+  /* B안 릴레이 직접 접수(2026-12-21 피클 구현): 릴레이 먼저 시도하고
+     실패·타임아웃이면 FormSubmit 예비 경로로 전환한다. 양쪽 모두 같은
+     orderRef를 써서 중복 접수를 막는다. 릴레이는 한 번에 8초까지만
+     기다리고 최대 2회 시도해, 예비 경로까지 가도 총 대기가 길어지지
+     않게 한다(릴레이 응답 실측 0.4~1.7초). 금액 불일치 같은 검증
+     실패(400/422)는 같은 내용을 다시 보내도 같으므로 바로 예비
+     경로로 넘어간다. */
+  var relayAttempts = 0, fallbackAttempts = 0, submitChannel = "unconfirmed";
+  var relayBody = {
+    order_ref: orderRef,
+    depositor: dep,
+    email: email,
+    items: cartIds().map(function(id){ return {id:id, quantity:1}; }),
+    amount: t.total,
+    discount_code: appliedCode ? appliedCode.code : null,
+    memo: freeOrder ? "" : document.getElementById("memo").value.trim(),
+    utm: {source: attribution.utm_source || "", medium: attribution.utm_medium || ""}
+  };
+  function sendRelayOnce(){
+    submitAttempts++; relayAttempts++;
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timeoutId = controller
+      ? setTimeout(function(){ controller.abort(); }, 8000) : null;
+    function clearSendTimeout(){ if(timeoutId) clearTimeout(timeoutId); }
+    return fetch("https://ai-office-relay-nith.onrender.com/api/public-orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(relayBody),
+      signal: controller ? controller.signal : undefined
+    }).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(data){
+        if(res.ok && data && data.ok) return;
+        var err = new Error("relay submit failed");
+        err.status = res.status;
+        err.code = data && data.code;
+        throw err;
+      });
+    }).then(function(){
+      clearSendTimeout();
+    }, function(err){
+      clearSendTimeout();
+      throw err;
+    });
+  }
   function sendOnce(){
-    submitAttempts++;
+    submitAttempts++; fallbackAttempts++;
     /* 전송 한 번에 20초까지만 기다리고 최대 3회 시도해 전체 대기를 60초로 묶는다.
        FormSubmit 응답이 40초도 넘는 것이 실측됐지만(2026-12-20), 이 경로는
        릴레이 서버 직접 접수(B안)의 예비 경로로 두기로 한 값이다(2026-12-21 결정).
@@ -3609,6 +3654,9 @@ function submitOrder(){
       if(typeof gtag === "function") gtag("event", "order_submit_timing", {
         duration_ms: Date.now() - submitStart,
         attempts: submitAttempts,
+        relay_attempts: relayAttempts,
+        fallback_attempts: fallbackAttempts,
+        channel: submitChannel,
         result: confirmed ? "confirmed" : "unconfirmed",
         free_order: freeOrder ? 1 : 0
       });
@@ -3618,15 +3666,26 @@ function submitOrder(){
     /* orderSnapshot은 확인하고 닫기(resetOrder) 전까지 유지해서
        완료 화면이 떠 있는 동안 장바구니가 바뀌지 않게 한다. */
   }
-  function trySend(){
+  function tryFallback(){
     return sendOnce().then(function(){
+      submitChannel = "fallback";
       finishSubmit(true);
     }, function(){
-      if(submitAttempts < 3) return trySend();
+      if(fallbackAttempts < 3) return tryFallback();
       finishSubmit(false);
     });
   }
-  trySend();
+  function tryRelay(){
+    return sendRelayOnce().then(function(){
+      submitChannel = "relay";
+      finishSubmit(true);
+    }, function(err){
+      var validationFail = err && (err.status === 400 || err.status === 422);
+      if(!validationFail && relayAttempts < 2) return tryRelay();
+      return tryFallback();
+    });
+  }
+  tryRelay();
 }
 document.addEventListener("keydown", function(e){
   if(e.key!=="Escape") return;
