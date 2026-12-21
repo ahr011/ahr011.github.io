@@ -199,90 +199,9 @@
   .set-comp li{padding:5px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
   .set-comp li:first-of-type{border-top:0}
 
-  /* 입문 패키지 비교: 단품 목록 아래 표시 전용 블록.
-     담기·코드 흐름은 건드리지 않고 할인 패키지 탭으로만 이동한다 */
-  .entry-compare{margin:16px 0 4px;background:#241a08;border:1px solid #6b4d0d;
-    border-radius:var(--radius);padding:14px 16px}
-  .entry-compare[hidden]{display:none}
-  /* 단품 목록 중간(첫 구간 아래)에 끼워 넣어 실제로 지나며 보게 한다 */
-  .grid .entry-compare{grid-column:1/-1;margin:6px 0 2px}
   .badge.pkg{background:#14532d;color:#bbf7d0}
   .card.inpkg{border-color:#2f7d4f}
   .add.pkg{background:#14532d;color:#dcfce7}
-  .entry-compare h2{margin:0;font-size:clamp(18px,2.6vw,21px);line-height:1.3;letter-spacing:-.01em}
-  .entry-compare .ec-sub{margin:4px 0 0;color:var(--dim);font-size:13.5px;line-height:1.5}
-  .entry-compare .ec-sub b{color:var(--text)}
-  .ec-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-  .ec-card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-  .ec-tag{display:inline-block;background:var(--amber);color:#241703;font-size:13px;font-weight:900;
-    line-height:1.25;padding:5px 11px;border-radius:999px}
-  .ec-card h3{margin:7px 0 3px;font-size:16.5px;line-height:1.35;word-break:keep-all}
-  .ec-card p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.5}
-  .ec-price{margin-top:7px;white-space:nowrap}
-  .ec-price s{color:var(--dim);font-size:14.5px;margin-right:8px}
-  .ec-price strong{font-size:22px;font-weight:850;color:var(--amber2)}
-  .ec-save{margin-top:2px;color:#b7e4b7;font-size:13.5px;font-weight:800}
-  .ec-btn{margin-top:10px;background:var(--amber);color:#241703;border:0;border-radius:11px;
-    padding:10px 16px;min-height:42px;font-size:14.5px;font-weight:850;width:100%}
-  @media(min-width:641px){
-    /* PC: 블록 전체가 프리셋 카드 2칸 × 1줄 안에 들어간다.
-       제목·안내를 한 줄로 합치고 두 패키지를 나란히 압축해
-       옆 칸에는 프리셋 카드가 같은 줄로 이어져 보이게 한다 */
-    .grid{grid-auto-flow:dense}
-    .grid .entry-compare{grid-column:span 2;grid-row:span 1;margin:0;
-      padding:9px 10px;display:grid;grid-template-columns:auto 1fr;
-      grid-template-rows:auto 1fr auto;column-gap:10px;row-gap:7px;
-      align-items:center;min-width:0}
-    .grid .entry-compare h2{font-size:16px;line-height:1.2;white-space:nowrap}
-    .grid .entry-compare .ec-sub{margin:0;font-size:11px;line-height:1.35;
-      text-align:right;word-break:keep-all}
-    .grid .entry-compare .ec-sub br{display:none}
-    /* 카드 영역이 블록 높이를 그대로 채워 상단에 빈 공간이 몰리지 않게 한다 */
-    .grid .entry-compare .ec-grid{grid-column:1/-1;gap:8px;margin-top:0;min-width:0;
-      align-self:stretch;min-height:0}
-    .grid .entry-compare .ec-card{padding:8px 9px;border-radius:10px;min-width:0;
-      display:flex;flex-direction:column;align-items:flex-start;height:100%}
-    .grid .entry-compare .ec-tag{font-size:11px;padding:3px 8px}
-    .grid .entry-compare .ec-card h3{margin:5px 0 2px;font-size:13px;line-height:1.3}
-    .grid .entry-compare .ec-card p{font-size:10.5px;line-height:1.4}
-    .grid .entry-compare .ec-price{margin-top:auto;padding-top:5px;line-height:1.15}
-    .grid .entry-compare .ec-price s{font-size:11px;margin-right:5px}
-    .grid .entry-compare .ec-price strong{font-size:18px}
-    .grid .entry-compare .ec-save{margin-top:2px;
-      font-size:11px;line-height:1.3}
-    .grid .entry-compare .ec-btn{grid-column:1/-1;margin-top:0;min-height:30px;
-      padding:5px 12px;font-size:12.5px;border-radius:9px}
-  }
-  @media(min-width:960px){
-    /* 넓은 PC에서는 카드 1줄 높이(약 258px 이상)에 맞춰 조금만 키운다 */
-    .grid .entry-compare{padding:11px 12px;row-gap:8px}
-    .grid .entry-compare h2{font-size:17px}
-    .grid .entry-compare .ec-sub{font-size:11.5px}
-    .grid .entry-compare .ec-grid{gap:9px}
-    .grid .entry-compare .ec-card{padding:10px 11px}
-    .grid .entry-compare .ec-card h3{margin:6px 0 3px;font-size:14px}
-    .grid .entry-compare .ec-card p{font-size:11.5px;line-height:1.45}
-    .grid .entry-compare .ec-price strong{font-size:19px}
-    .grid .entry-compare .ec-save{font-size:11.5px}
-    .grid .entry-compare .ec-btn{min-height:34px;font-size:13px}
-  }
-  @media(max-width:640px){
-    /* 모바일: 블록이 화면을 다 차지하면 목록이 끝난 것처럼 보인다.
-       두 패키지를 나란히 2열 요약으로 압축해 아래 프리셋이 이어져 보이게 한다 */
-    .entry-compare{padding:13px 12px}
-    .entry-compare h2{font-size:17px}
-    .entry-compare .ec-sub{margin-top:4px;font-size:12.5px;line-height:1.5;word-break:keep-all}
-    .ec-grid{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-    .ec-card{padding:10px 10px 9px;border-radius:10px;min-width:0}
-    .ec-tag{font-size:11px;padding:3px 8px}
-    .ec-card h3{margin:6px 0 3px;font-size:13.5px;line-height:1.35}
-    .ec-card p{font-size:11.5px;line-height:1.45}
-    .ec-price{margin-top:6px}
-    .ec-price s{font-size:11px;margin-right:4px}
-    .ec-price strong{font-size:16.5px}
-    .ec-save{margin-top:2px;font-size:11.5px;line-height:1.4;word-break:keep-all}
-    .ec-btn{margin-top:10px;padding:9px 12px;min-height:40px;font-size:13.5px;border-radius:9px}
-  }
 
   /* 오픈톡 문의하기 */
   .kakao-btn{display:inline-flex;align-items:center;gap:7px;background:#fee500;color:#191919;
@@ -491,9 +410,15 @@
   .item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
   .item .nm{flex:1;min-width:0;overflow-wrap:anywhere}
   .item .pr{color:var(--dim);white-space:nowrap}
-  .item button{background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;
-    min-width:36px;min-height:36px;font-size:13.5px;font-weight:700;padding:6px 11px;white-space:nowrap}
-  .item button:hover{border-color:var(--accent);color:#ffb59d}
+  .item button{background:rgba(255,138,101,.14);border:1px solid #9a5138;color:#ffb59d;
+    border-radius:9px;min-width:52px;min-height:40px;font-size:14px;font-weight:800;
+    padding:7px 13px;white-space:nowrap;cursor:pointer}
+  .item button:hover{background:rgba(255,138,101,.24);border-color:var(--accent);color:#ffd2c2}
+  .cart-remove-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+  .cart-remove-hint{margin:0;color:var(--dim);font-size:13px;font-weight:600}
+  .cart-clear-all{background:none;border:1px solid var(--line);color:var(--text);border-radius:9px;
+    min-height:40px;padding:7px 13px;font-size:14px;font-weight:800;white-space:nowrap;cursor:pointer}
+  .cart-clear-all:hover{border-color:var(--accent);color:#ffb59d}
   .setitems{border-bottom:1px solid var(--line);padding:2px 0 8px}
   .setitems summary{cursor:pointer;color:var(--amber2);font-size:13.5px;font-weight:700;padding:8px 0;min-height:36px}
   .setitems .item{border-bottom:0;padding:6px 0 6px 10px;font-size:13.5px}
@@ -617,28 +542,6 @@
 
   <main class="grid" id="grid"></main>
 
-  <section class="entry-compare" id="entryCompare" aria-label="입문 패키지 비교" hidden>
-    <h2>입문 패키지 비교</h2>
-    <p class="ec-sub">시즌 단품 <b>10,000원</b> · 스페셜 단품 <b>20,000원</b><br>
-      여러 종을 쓸 계획이면 패키지가 저렴</p>
-    <div class="ec-grid">
-      <article class="ec-card">
-        <span class="ec-tag">30% 할인</span>
-        <h3>인기 시즌 프리셋 7종 패키지</h3>
-        <p>인기 시즌 프리셋 7종 + fix 12종 무료 포함<br>개당 7,000원</p>
-        <div class="ec-price"><s>70,000원</s><strong>49,000원</strong></div>
-        <div class="ec-save">단품 합계보다 21,000원 절약</div>
-      </article>
-      <article class="ec-card">
-        <span class="ec-tag">30% 할인</span>
-        <h3>스페셜+시즌 인기 믹스 8종 패키지</h3>
-        <p>스페셜 3종 + 시즌 5종 + fix 21종 무료 포함<br>개당 약 9,600원</p>
-        <div class="ec-price"><s>110,000원</s><strong>77,000원</strong></div>
-        <div class="ec-save">단품 합계보다 33,000원 절약</div>
-      </article>
-    </div>
-    <button type="button" class="ec-btn" data-cat="sets">할인 패키지에서 보기</button>
-  </section>
 
   <div class="footer-contact">
     <span>궁금한 점은 오픈톡 문의</span>
@@ -653,7 +556,7 @@
       <div class="a" id="cartLabel">장바구니 비어 있음</div>
       <div class="b" id="cartTotal">0원</div>
     </div>
-    <button class="clear-cart" id="clearCart" type="button" aria-label="장바구니 비우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>비우기</button>
+    <button class="clear-cart" id="clearCart" type="button" aria-label="장바구니 전부 비우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>전부 비우기</button>
     <button class="cta" id="openCart" disabled>구매하기</button>
   </div>
 </div>
@@ -677,6 +580,7 @@
       <div class="cp-bar" aria-hidden="true"><span></span></div>
       <div class="cp-tier" style="display:none"></div>
     </div>
+    <div class="cart-remove-row"><p class="cart-remove-hint">하나씩 빼려면 항목 옆 빼기 버튼</p><button class="cart-clear-all" id="clearCartSheet" type="button">전부 비우기</button></div>
     <div class="items" id="cartItems"></div>
     <div class="hint" id="cartHint"></div>
     <div class="totals" id="cartTotals"></div>
@@ -905,7 +809,7 @@ function setDiscountRate(){
 /* 할인 패키지(세트) 일시 중지 (사용자 2026-12-21): 일괄 구매 상품만
    남기고 입문 패키지·니콘 세트 등 세트 패키지는 공개 페이지에서
    숨긴다. 데이터는 지우지 않았으므로 false로 되돌리면 그대로 다시
-   열린다. 비교 블록·장바구니 패키지 추천도 함께 숨는다. */
+   열린다. 장바구니 패키지 추천도 함께 숨는다. */
 var SET_PACKAGES_PAUSED = true;
 function setAvailable(){
   if(SET_PACKAGES_PAUSED) return false;
@@ -2783,16 +2687,10 @@ function renderGrid(){
   document.getElementById("grid").hidden = isSets;
   document.getElementById("searchRow").hidden = isSets;
   document.getElementById("sortRow").hidden = isSets;
-  document.getElementById("entryCompare").hidden = isSets || SET_PACKAGES_PAUSED;
   if(isSets) return;
   var list = visible();
   var pkgInc = cartPackageIncludes();
   var gridEl = document.getElementById("grid");
-  var ecEl = document.getElementById("entryCompare");
-  /* 비교 블록은 그리드 안에 끼워져 있으므로, innerHTML을 바꾸기 전에
-     반드시 그리드 밖으로 빼둔다. 안 그러면 검색 결과 없음 상태에서
-     블록이 삭제돼 이후 렌더링이 전부 실패한다. */
-  if(ecEl && ecEl.parentNode === gridEl) gridEl.after(ecEl);
   if(!list.length){
     gridEl.innerHTML =
       (activeCat==="timesale" && !timeSaleProducts().length)
@@ -2802,7 +2700,6 @@ function renderGrid(){
               ? esc(activeGenre)+' 장르 상품 없음'
               : esc(activeGenre)+' 장르 상품 불러오는 중…')+'</div>'
           : '<div class="empty">검색 결과 없음</div>';
-    if(ecEl) gridEl.appendChild(ecEl);
     return;
   }
   gridEl.innerHTML = list.map(function(p, idx){
@@ -2827,10 +2724,6 @@ function renderGrid(){
       '<div class="meta"><div class="name">'+esc(p.name)+'</div>'+saleTimerHtml(p)+
       '<div class="row">'+action+'</div></div></article>';
   }).join("");
-  /* 입문 패키지 비교: 맨 아래가 아니라 단품 목록 첫 구간(8종) 아래에
-     넣어 구매자가 실제로 지나며 보게 한다. 상단은 그대로 깨끗하게 둔다. */
-  if(gridEl.children.length > 8) gridEl.insertBefore(ecEl, gridEl.children[8]);
-  else gridEl.appendChild(ecEl);
 }
 
 /* ---------- 상세 ---------- */
@@ -3561,7 +3454,7 @@ document.getElementById("openCart").addEventListener("click", function(){
 });
 /* 장바구니 비우기: 실수 방지용 확인 창을 거친 뒤 한 번에 비운다.
    renderAll이 상품 담기 버튼·합계·할인코드 개수 진행까지 모두 초기화한다. */
-document.getElementById("clearCart").addEventListener("click", function(){
+function askClearCart(){
   var n = totals().n;
   if(!n) return;
   document.getElementById("clearDesc").textContent =
@@ -3569,7 +3462,9 @@ document.getElementById("clearCart").addEventListener("click", function(){
     (appliedCode && appliedCode.minItems ? " 할인코드 개수 진행도 초기화됩니다." : "");
   openOverlay("clearOv");
   document.getElementById("clearCancel").focus();
-});
+}
+document.getElementById("clearCart").addEventListener("click", askClearCart);
+document.getElementById("clearCartSheet").addEventListener("click", askClearCart);
 document.getElementById("clearCancel").addEventListener("click", function(){
   closeOverlay("clearOv");
 });
