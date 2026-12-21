@@ -1403,11 +1403,11 @@ function codeTierGuide(){
   if(next){
     var remain = [];
     if(next.minItems && codeTargetCount() < next.minItems)
-      remain.push((next.minItems - codeTargetCount())+"개 더");
+      remain.push((next.minItems - codeTargetCount())+"개");
     if(next.minAmount && cartSubtotal() < next.minAmount)
-      remain.push(won(next.minAmount - cartSubtotal())+" 더");
+      remain.push(won(next.minAmount - cartSubtotal()));
     return {met:false, text:"다음 단계: "+codeTierLabel(next)+
-      (remain.length ? " · "+remain.join(" · ") : "")};
+      (remain.length ? " · "+remain.join("·")+" 추가 시 추가 할인" : "")};
   }
   var applied = null;
   appliedCode.tiers.forEach(function(tr){
