@@ -305,8 +305,20 @@
   .tabs .tab-count{display:inline-block;min-width:20px;padding:1px 6px;margin-left:5px;border-radius:999px;
     background:#b91c1c;color:#fff;font-size:12px;font-weight:800;text-align:center;vertical-align:1px}
   .tabs button.sale-tab.on .tab-count{background:#fff;color:#b91c1c}
-  .tabs button.set-tab{border-color:#6b4d0d;color:var(--amber2)}
-  .tabs button.set-tab.on{background:var(--amber);border-color:var(--amber);color:#241703}
+  /* 할인 패키지 탭: 타임세일 빨간색 + 에너지가 도는 움직임 (2026-12-21) */
+  .tabs button.set-tab{position:relative;overflow:hidden;border-color:#b91c1c;color:#ff9c8a;
+    animation:setTabPulse 1.6s ease-in-out infinite}
+  .tabs button.set-tab::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg,transparent 30%,rgba(255,80,60,.38) 50%,transparent 70%);
+    transform:translateX(-120%);animation:setTabSheen 2.2s linear infinite}
+  .tabs button.set-tab.on{background:#b91c1c;border-color:#b91c1c;color:#fff}
+  .tabs button.set-tab.on .tab-count{background:#fff;color:#b91c1c}
+  @keyframes setTabPulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,0),0 0 10px rgba(185,28,28,.35)}
+    50%{box-shadow:0 0 0 3px rgba(185,28,28,.25),0 0 18px rgba(239,68,68,.8)}}
+  @keyframes setTabSheen{to{transform:translateX(120%)}}
+  @media (prefers-reduced-motion:reduce){
+    .tabs button.set-tab,.tabs button.set-tab::after{animation:none}}
   .set-panel{padding-bottom:18px}
   .set-panel[hidden],.grid[hidden],.search[hidden],.sortrow[hidden]{display:none}
   @media(max-width:560px){
@@ -1033,7 +1045,13 @@ function dealTierClass(rate){
   if(r > 0) return " deal-1";
   return " deal-0";
 }
+/* 타임세일 일시 정지 (사용자 2026-12-21: 판매가 없어 의미 없음).
+   true인 동안 종료 시간이 있는 타임세일은 탭·뱃지·타이머·가격 어디에도
+   적용되지 않는다(정상가). 데이터는 지우지 않았으므로 false로 되돌리면
+   관리자에 남아 있는 세일이 그대로 다시 열린다. */
+var TIME_SALE_PAUSED = true;
 function saleState(p, now){
+  if(TIME_SALE_PAUSED && p && p.saleEndsAt) return null;
   if(!isActiveProduct(p)) return null;
   /* 새 세트는 세트 할인 자체가 할인이라 개별 할인·타임세일을 겹치지 않는다 */
   if(isSetProduct(p)) return null;
@@ -2531,8 +2549,13 @@ function timeSaleProducts(){
   return PRODUCTS.filter(function(p){ return isTimeSaleProduct(p, now); })
     .sort(function(a,b){ return a.saleEndsAt - b.saleEndsAt; });
 }
+function packageCount(){
+  return (setAvailable() ? 1 : 0) + newSetProducts().length +
+    visibleBulkPackages().length;
+}
 function renderTabs(){
   var saleN = timeSaleProducts().length;
+  var pkgN = packageCount();
   /* 진행 중인 타임세일이 없으면 타임세일 모아보기 탭 자체를 숨긴다.
      타임세일 탭을 보고 있는 중에 세일이 끝나면 전체 탭으로 돌아간다.
      세일 시작·종료(1초 타이머)와 shop-data.json 갱신 때 renderAll이
@@ -2543,7 +2566,9 @@ function renderTabs(){
   }).map(function(c){
     var cls = (activeCat===c.key?"on":"")+(c.key==="timesale"?" sale-tab":"")+(c.key==="sets"?" set-tab":"");
     var count = c.key==="timesale"
-      ? ' <span class="tab-count" aria-label="진행 중인 타임세일 '+saleN+'종">'+saleN+'</span>' : "";
+      ? ' <span class="tab-count" aria-label="진행 중인 타임세일 '+saleN+'종">'+saleN+'</span>'
+      : c.key==="sets" && pkgN > 0
+      ? ' <span class="tab-count" aria-label="할인 패키지 '+pkgN+'개">'+pkgN+'</span>' : "";
     var label = c.label;
     if(c.key==="special" || c.key==="season" || c.key==="canon" || c.key==="nikon")
       label += " "+countCat(c.key)+"종";
