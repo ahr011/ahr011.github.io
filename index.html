@@ -76,6 +76,9 @@
   .code-remove{background:none;border:1px solid var(--line);color:var(--text);border-radius:9px;
     padding:9px 16px;min-height:42px;font-size:14px;font-weight:700}
   .code-note{flex-basis:100%;margin:0;color:var(--dim);font-size:13px;line-height:1.6}
+  .code-timer{flex-basis:100%;color:#ff9c8a;font-size:14px;font-weight:800;
+    font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .setdeal .sale-timer{margin-top:6px}
   /* 무료 프리셋 공개 코드: 작은 글씨 대신 크게 보여준다 */
   .code-free-title{display:block;font-size:clamp(25px,6vw,33px);font-weight:900;
     line-height:1.2;color:#b7e4b7;word-break:keep-all}
@@ -984,9 +987,11 @@ function saleState(p, now){
 function effPrice(p){ var s = effDiscount(p); return s ? s.price : p.price; }
 function fmtCountdown(ms){
   var sec = Math.max(0, Math.ceil(ms / 1000));
-  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  var d = Math.floor(sec / 86400);
+  var h = Math.floor((sec % 86400) / 3600),
+      m = Math.floor((sec % 3600) / 60), ss = sec % 60;
   function pad(n){ return (n < 10 ? "0" : "") + n; }
-  return pad(h) + ":" + pad(m) + ":" + pad(ss);
+  return (d > 0 ? d + "일 " : "") + pad(h) + ":" + pad(m) + ":" + pad(ss);
 }
 function priceHtml(p){
   if(isSetProduct(p)){
@@ -1076,6 +1081,15 @@ function saleTimerHtml(p){
     '<div class="sale-ends">타임세일 '+fmtSaleEnd(s.endsAt)+'까지</div>'+
     '<div class="sale-remain">남은 시간 <span data-remain>'+
       fmtCountdown(s.endsAt - Date.now())+'</span></div></div>';
+}
+/* 종료 시각이 있는 할인(할인코드·일괄 패키지) 남은 시간 실시간 표시.
+   종료 시각이 없거나 지났으면 아무것도 그리지 않는다(임의 마감 없음).
+   1초 타이머(refreshCountdowns)가 data-remain 숫자만 갱신한다. */
+function countdownHtml(label, endsAt, cls){
+  if(!endsAt || endsAt <= Date.now()) return "";
+  return '<div class="'+(cls || "sale-timer")+'" data-countdown-end="'+endsAt+'">'+
+    label+' '+fmtSaleEnd(endsAt)+'까지 · 남은 시간 <span data-remain>'+
+    fmtCountdown(endsAt - Date.now())+'</span></div>';
 }
 function badgesHtml(p){
   if(isSetProduct(p)){
@@ -1772,6 +1786,7 @@ function renderCodeBox(){
     }
     box.innerHTML = appliedHtml+
       '<button type="button" class="code-remove" id="codeRemove">해제</button>'+
+      countdownHtml("할인코드", appliedCode.endsAt, "code-timer")+
       codeProgressHtml(progress)+
       (hasDiscount
         ? '<p class="code-note">'+scopeNote+
@@ -1788,6 +1803,8 @@ function renderCodeBox(){
       '<button type="submit" class="code-apply">적용</button></div>'+
       '<p class="code-msg" id="codeMsg" role="status" aria-live="polite"></p></form>';
   }
+  /* 코드 만료 카운트다운이 페이지 로딩 뒤 적용돼도 1초 타이머가 돌게 한다 */
+  if(typeof startSaleTimer === "function") startSaleTimer();
 }
 function initCodeBox(){
   var box = document.getElementById("codeBox");
@@ -2003,10 +2020,14 @@ function normalizeBulkPackage(entry, index){
   var parsedActive = activeRaw === undefined ? true
     : parseBooleanField(activeRaw);
   var descRaw = pickField(entry, ["description","desc","설명"]);
+  /* 종료 시각이 실려 온 패키지만 남은 시간을 표시한다(없으면 표시 없음) */
+  var endRaw = pickField(entry, ["endsAt","endAt","validUntil","expiresAt",
+    "saleEndsAt","endDate","종료일시","종료일"]);
   return {id:id, scope:scope, cats:BULK_SCOPE_CATS[scope].slice(),
     name:entryName(entry),
     desc:typeof descRaw === "string" ? descRaw.trim() : "",
     rate:rate, active:parsedActive !== false,
+    endsAt:endRaw !== undefined ? parseCodeTime(endRaw, true) : null,
     manual:parseBooleanField(entry.manual) === true, order:index};
 }
 function legacyBulkPackages(){
@@ -2469,6 +2490,7 @@ function bulkBannerHtml(b){
         dealTierClass(codeWins ? displayCodePercent() : b.rate)+'">'+esc(tag)+'</span></div>'+
       '<h3>'+esc(name)+'</h3>'+
       '<p class="setdeal-desc">'+esc(bulkPackageDesc(b))+'</p>'+comp+
+      countdownHtml("할인 패키지", b.endsAt)+
     '</div>'+
     '<div class="setdeal-side">'+
       '<div class="setdeal-price">'+(priceVal < sub ? '<s>'+won(sub)+'</s>' : "")+
@@ -2543,6 +2565,7 @@ function renderPackages(){
   });
   /* 기존 세트가 비활성이면 숨긴 채 패널에 되돌려 둔다 */
   if(deal && !deal.parentNode && panel) panel.appendChild(deal);
+  if(typeof startSaleTimer === "function") startSaleTimer();
 }
 function renderBulk(){ renderPackages(); }
 
@@ -4683,7 +4706,11 @@ function hasFutureSaleBoundary(){
     return (p.saleEndsAt && p.saleEndsAt > now) ||
            (p.saleStartsAt && p.saleStartsAt > now);
   }) || (SET_PRODUCT.saleEndsAt && SET_PRODUCT.saleEndsAt > now) ||
-       (SET_PRODUCT.saleStartsAt && SET_PRODUCT.saleStartsAt > now);
+       (SET_PRODUCT.saleStartsAt && SET_PRODUCT.saleStartsAt > now) ||
+       (appliedCode && appliedCode.endsAt && appliedCode.endsAt > now) ||
+       visibleBulkPackages().some(function(b){
+         return b.endsAt && b.endsAt > now;
+       });
 }
 function refreshCountdowns(){
   var now = Date.now();
@@ -4695,6 +4722,11 @@ function refreshCountdowns(){
       var remain = el.querySelector("[data-remain]");
       if(remain) remain.textContent = fmtCountdown(sale.endsAt - now);
     }
+  });
+  document.querySelectorAll("[data-countdown-end]").forEach(function(el){
+    var endsAt = Number(el.getAttribute("data-countdown-end"));
+    var remain = el.querySelector("[data-remain]");
+    if(remain && endsAt) remain.textContent = fmtCountdown(endsAt - now);
   });
 }
 function startSaleTimer(){
