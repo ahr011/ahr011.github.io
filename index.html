@@ -2671,7 +2671,7 @@ function freeCardHtml(p){
     '</div></div>'+
     '<div class="free-side"><span class="free-price">무료</span>'+
     '<button type="button" class="add'+(inCart?" on":"")+'" data-add="'+p.id+'">'+
-      (inCart?"담김 ✓":"담기")+'</button></div></article>';
+      (inCart?"빼기":"담기")+'</button></div></article>';
 }
 function placeholderHtml(p, detail){
   return '<span class="'+(detail ? "img-placeholder" : "thumb-placeholder")+'">'+
@@ -2713,7 +2713,7 @@ function renderGrid(){
       : priceHtml(p)+
         '<button type="button" class="add'+(inCart?" on":inPkg?" pkg":"")+'" data-add="'+p.id+'"'+
         (inPkg?' title="'+esc(inPkg)+'에 포함돼 있어요. 따로 담으면 중복돼요"':"")+'>'+
-        (inCart?"담김 ✓":inPkg?"포함 ✓":"담기")+'</button>';
+        (inCart?"빼기":inPkg?"포함 ✓":"담기")+'</button>';
     var thumb = p.img
       ? '<img src="'+esc(p.img)+'" alt="'+esc(p.name)+' 샘플 사진" width="320" height="240" decoding="async" loading="'+(idx<4?"eager":"lazy")+'"'+(idx<4?' fetchpriority="high"':"")+' data-thumb-img data-product-id="'+p.id+'">'
       : placeholderHtml(p, false);
