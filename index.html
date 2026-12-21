@@ -2023,10 +2023,13 @@ function normalizeBulkPackage(entry, index){
   /* 종료 시각이 실려 온 패키지만 남은 시간을 표시한다(없으면 표시 없음) */
   var endRaw = pickField(entry, ["endsAt","endAt","validUntil","expiresAt",
     "saleEndsAt","endDate","종료일시","종료일"]);
+  var startRaw = pickField(entry, ["startsAt","startAt","validFrom",
+    "saleStartsAt","startDate","시작일시","시작일"]);
   return {id:id, scope:scope, cats:BULK_SCOPE_CATS[scope].slice(),
     name:entryName(entry),
     desc:typeof descRaw === "string" ? descRaw.trim() : "",
     rate:rate, active:parsedActive !== false,
+    startsAt:startRaw !== undefined ? parseCodeTime(startRaw, false) : null,
     endsAt:endRaw !== undefined ? parseCodeTime(endRaw, true) : null,
     manual:parseBooleanField(entry.manual) === true, order:index};
 }
@@ -2044,8 +2047,19 @@ function legacyBulkPackages(){
 function effectiveBulkPackages(){
   return bulkPackagesData === null ? legacyBulkPackages() : bulkPackagesData;
 }
+/* 기간이 설정된 패키지는 기간 안에서만 보인다. 시작 전·종료 후에는
+   배너가 숨고 장바구니 할인도 적용되지 않는다(정상가·코드 기준).
+   기간이 없으면 지금까지처럼 항상 보인다. */
+function bulkInPeriod(b, now){
+  now = now || Date.now();
+  return !(b.startsAt && now < b.startsAt) &&
+         !(b.endsAt && now >= b.endsAt);
+}
 function visibleBulkPackages(){
-  return effectiveBulkPackages().filter(function(b){ return b.active; });
+  var now = Date.now();
+  return effectiveBulkPackages().filter(function(b){
+    return b.active && bulkInPeriod(b, now);
+  });
 }
 function bulkPackageById(id){
   var found = null;
@@ -4698,7 +4712,11 @@ var saleTimer = null, lastSaleSig = "";
 function saleSignature(){
   var now = Date.now();
   return PRODUCTS.map(function(p){ return saleState(p, now) ? "1" : "0"; }).join("")+
-    "|"+setSalePrice();
+    "|"+setSalePrice()+
+    "|"+effectiveBulkPackages().map(function(b){
+      return b.active && bulkInPeriod(b, now) ? "1" : "0";
+    }).join("")+
+    "|"+(appliedCode && appliedCode.endsAt && now < appliedCode.endsAt ? "1" : "0");
 }
 function hasFutureSaleBoundary(){
   var now = Date.now();
@@ -4708,8 +4726,9 @@ function hasFutureSaleBoundary(){
   }) || (SET_PRODUCT.saleEndsAt && SET_PRODUCT.saleEndsAt > now) ||
        (SET_PRODUCT.saleStartsAt && SET_PRODUCT.saleStartsAt > now) ||
        (appliedCode && appliedCode.endsAt && appliedCode.endsAt > now) ||
-       visibleBulkPackages().some(function(b){
-         return b.endsAt && b.endsAt > now;
+       effectiveBulkPackages().some(function(b){
+         return b.active && ((b.endsAt && b.endsAt > now) ||
+                             (b.startsAt && b.startsAt > now));
        });
 }
 function refreshCountdowns(){
