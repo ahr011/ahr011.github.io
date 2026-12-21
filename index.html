@@ -115,6 +115,8 @@
   .code-progress.met .cp-bar span{background:var(--ok)}
   .code-progress.waiting .cp-bar span{background:var(--amber)}
   .cp-scope{margin-top:9px;font-size:14.5px;font-weight:600;color:var(--dim);line-height:1.5}
+  .cp-tier{margin-top:8px;font-size:16px;font-weight:800;line-height:1.45;color:var(--amber2);word-break:keep-all}
+  .cp-tier.met{color:#b7e4b7}
   .sheet-progress{margin:12px 0 4px}
 
   header{padding:22px 0 6px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -673,6 +675,7 @@
         <div class="cp-count"></div>
       </div>
       <div class="cp-bar" aria-hidden="true"><span></span></div>
+      <div class="cp-tier" style="display:none"></div>
     </div>
     <div class="items" id="cartItems"></div>
     <div class="hint" id="cartHint"></div>
@@ -1386,15 +1389,45 @@ function codeTierLabel(tr){
   if(tr.minAmount) parts.push(won(tr.minAmount)+" 이상");
   return parts.join(" · ")+" 담으면 "+rateLabel(tr.percent)+"% 할인";
 }
+/* 다음 단계 안내: 지금 할인율보다 높은 단계 중 아직 못 채운 가장
+   낮은 단계를 보여준다. 남은 개수·금액도 함께 적는다. 다음 단계가
+   없고 단계 할인이 이미 적용 중이면 그 사실을 보여준다. */
+function codeTierGuide(){
+  if(!appliedCode || !(appliedCode.tiers || []).length) return null;
+  var cur = effectiveCodePercent();
+  var next = null;
+  appliedCode.tiers.forEach(function(tr){
+    if(tr.percent > cur && !codeTierMet(tr) &&
+       (!next || tr.percent < next.percent)) next = tr;
+  });
+  if(next){
+    var remain = [];
+    if(next.minItems && codeTargetCount() < next.minItems)
+      remain.push((next.minItems - codeTargetCount())+"개 더");
+    if(next.minAmount && cartSubtotal() < next.minAmount)
+      remain.push(won(next.minAmount - cartSubtotal())+" 더");
+    return {met:false, text:"다음 단계: "+codeTierLabel(next)+
+      (remain.length ? " · "+remain.join(" · ") : "")};
+  }
+  var applied = null;
+  appliedCode.tiers.forEach(function(tr){
+    if(codeTierMet(tr) && tr.percent === cur && tr.percent > (appliedCode.percent || 0))
+      applied = tr;
+  });
+  if(applied)
+    return {met:true, text:"가변 단계 적용 중 · "+rateLabel(applied.percent)+"% 할인"};
+  return null;
+}
 /* 최소 개수 진행 상태: 코드 적용 대상(적용 범위 안) 상품 개수만 센다.
    최소 개수 제한이 없는 코드면 null이라 진행 표시를 아예 그리지 않는다.
    (최소 주문 금액 제한 표시는 이 작업에서 건드리지 않는다.) */
 function codeProgressState(){
-  if(!appliedCode || !appliedCode.minItems) return null;
-  var need = appliedCode.minItems, count = codeTargetCount();
+  if(!appliedCode || (!appliedCode.minItems &&
+     !(appliedCode.tiers || []).length)) return null;
+  var need = appliedCode.minItems || 0, count = codeTargetCount();
   return {need:need, count:count, remain:Math.max(0, need - count),
-          itemsMet:count >= need, orderMet:codeMinOrderMet(),
-          pct:Math.min(100, Math.round(count / need * 100))};
+          itemsMet:!need || count >= need, orderMet:codeMinOrderMet(),
+          pct:need ? Math.min(100, Math.round(count / need * 100)) : 100};
 }
 function codeProgressVariant(s){
   if(!s.itemsMet) return "pending";       /* 개수 부족: 할인 적용 안 됨 */
@@ -1436,7 +1469,10 @@ function codeProgressHtml(s){
     /* 할인 적용 중에는 꽉 찬 진행 바도 빼서 상한처럼 보이지 않게 한다 */
     (met ? '' : '<div class="cp-bar" aria-hidden="true"><span style="width:'+s.pct+'%"></span></div>')+
     '<div class="cp-scope">적용 대상 상품 기준: '+esc(codeScopeLabel() || "없음")+
-      (s.itemsMet ? '' : ' · 현재 '+s.count+'개 담김')+'</div></div>';
+      (s.itemsMet ? '' : ' · 현재 '+s.count+'개 담김')+'</div>'+
+    (function(){ var g = codeTierGuide();
+      return g ? '<div class="cp-tier'+(g.met ? ' met' : '')+'">'+esc(g.text)+'</div>' : ''; })()+
+    '</div>';
 }
 /* 구매 창처럼 자리가 고정된 배너를 현재 상태로 다시 그린다 */
 function paintCodeProgress(rootId, extraClass){
@@ -1452,6 +1488,13 @@ function paintCodeProgress(rootId, extraClass){
   statusEl.textContent = t.status;
   statusEl.style.display = t.status ? "" : "none";
   root.querySelector(".cp-count").innerHTML = codeProgressCountHtml(s);
+  var tierEl = root.querySelector(".cp-tier");
+  if(tierEl){
+    var guide = codeTierGuide();
+    tierEl.textContent = guide ? guide.text : "";
+    tierEl.className = "cp-tier"+(guide && guide.met ? " met" : "");
+    tierEl.style.display = guide ? "" : "none";
+  }
   var bar = root.querySelector(".cp-bar");
   var met = s.itemsMet && s.orderMet;
   bar.style.display = met ? "none" : "";
@@ -1601,6 +1644,7 @@ function codeEntryOf(entry, keyName){
           minOrderAmount:parseLimit(minOrderRaw),
           maxDiscountAmount:parseLimit(maxDiscountRaw),
           minItems:parseLimit(minItemsRaw, true),
+          tiers:parseCodeTiers(entry.tiers),
           startsAt:startRaw !== undefined ? parseCodeTime(startRaw, false) : null,
           endsAt:endRaw !== undefined ? parseCodeTime(endRaw, true) : null};
 }
