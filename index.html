@@ -1294,8 +1294,9 @@ function codeTierLabel(tr){
   return parts.join(" · ")+" 담으면 "+rateLabel(tr.percent)+"% 할인";
 }
 /* 다음 단계 안내: 지금 할인율보다 높은 단계 중 아직 못 채운 가장
-   낮은 단계를 보여준다. 남은 개수·금액도 함께 적는다. 다음 단계가
-   없고 단계 할인이 이미 적용 중이면 그 사실을 보여준다. */
+   낮은 단계를 보여준다. 남은 개수·금액도 함께 적는다. 마지막
+   단계에 도달했으면 위 제목의 할인율 표시와 중복이라 안내 줄을
+   숨긴다. */
 function codeTierGuide(){
   if(!appliedCode || !(appliedCode.tiers || []).length) return null;
   var cur = effectiveCodePercent();
@@ -1314,13 +1315,6 @@ function codeTierGuide(){
       ? "다음 단계: "+remain.join("·")+" 추가 시 "+rateLabel(next.percent)+"% 할인 적용"
       : "다음 단계: "+codeTierLabel(next)};
   }
-  var applied = null;
-  appliedCode.tiers.forEach(function(tr){
-    if(codeTierMet(tr) && tr.percent === cur && tr.percent > (appliedCode.percent || 0))
-      applied = tr;
-  });
-  if(applied)
-    return {met:true, text:"다음 단계 도달 · "+rateLabel(applied.percent)+"% 할인 적용 중"};
   return null;
 }
 /* 최소 개수 진행 상태: 코드 적용 대상(적용 범위 안) 상품 개수만 센다.
