@@ -1301,10 +1301,20 @@ function displayCodePercent(){
   if(!appliedCode) return 0;
   return effectiveCodePercent() || appliedCode.percent || 0;
 }
+/* 단계 금액 안내는 상품 카드에 보이는 가격과 같은 기준으로 적는다.
+   단계 판정은 할인 전 합계로 하지만, 안내 금액은 지금 적용 중인
+   할인율로 환산해 보여줘야 카드 가격을 보고 담은 금액과 맞는다.
+   예: 30% 적용 중, 할인 전 부족분 50,000원 → 35,000원 추가.
+   할인이 아직 안 붙은 상태면 카드도 정상가라 환산 없이 그대로다. */
+function tierAmountLabel(amount){
+  var cur = effectiveCodePercent();
+  var v = amount * (100 - cur) / 100;
+  return won(Math.ceil(v / 100) * 100);
+}
 function codeTierLabel(tr){
   var parts = [];
   if(tr.minItems) parts.push(tr.minItems+"개 이상");
-  if(tr.minAmount) parts.push("할인 전 "+won(tr.minAmount)+" 이상");
+  if(tr.minAmount) parts.push(tierAmountLabel(tr.minAmount)+" 이상");
   return parts.join(" · ")+" 담으면 "+rateLabel(tr.percent)+"% 할인";
 }
 /* 다음 단계 안내: 지금 할인율보다 높은 단계 중 아직 못 채운 가장
@@ -1324,7 +1334,7 @@ function codeTierGuide(){
     if(next.minItems && codeTargetCount() < next.minItems)
       remain.push((next.minItems - codeTargetCount())+"개");
     if(next.minAmount && cartSubtotal() < next.minAmount)
-      remain.push("할인 전 "+won(next.minAmount - cartSubtotal())+"어치");
+      remain.push(tierAmountLabel(next.minAmount - cartSubtotal()));
     return {met:false, text:remain.length
       ? "다음 단계: "+remain.join("·")+" 추가 시 "+rateLabel(next.percent)+"% 할인 적용"
       : "다음 단계: "+codeTierLabel(next)};
