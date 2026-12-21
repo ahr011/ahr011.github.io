@@ -306,19 +306,18 @@
     background:#b91c1c;color:#fff;font-size:12px;font-weight:800;text-align:center;vertical-align:1px}
   .tabs button.sale-tab.on .tab-count{background:#fff;color:#b91c1c}
   /* 할인 패키지 탭: 타임세일 빨간색 + 에너지가 도는 움직임 (2026-12-21) */
-  .tabs button.set-tab{position:relative;overflow:hidden;border-color:#b91c1c;color:#ff9c8a;
-    animation:setTabPulse 1.6s ease-in-out infinite}
+  .tabs button.set-tab{position:relative;overflow:hidden;border:1.5px solid #ef4444;color:#ffb4a2;
+    background:linear-gradient(115deg,rgba(185,28,28,.28),rgba(127,29,29,.55) 45%,rgba(239,68,68,.32));
+    background-size:220% 100%;animation:setTabPulse 1.5s ease-in-out infinite}
   .tabs button.set-tab::after{content:"";position:absolute;inset:0;pointer-events:none;
-    background:linear-gradient(115deg,transparent 30%,rgba(255,80,60,.38) 50%,transparent 70%);
-    transform:translateX(-120%);animation:setTabSheen 2.2s linear infinite}
-  .tabs button.set-tab.on{background:#b91c1c;border-color:#b91c1c;color:#fff}
+    background:linear-gradient(115deg,transparent 25%,rgba(255,120,90,.65) 50%,transparent 75%);
+    transform:translateX(-130%);animation:setTabSheen 1.9s linear infinite}
+  .tabs button.set-tab.on{background:#b91c1c;border-color:#ef4444;color:#fff}
   .tabs button.set-tab.on .tab-count{background:#fff;color:#b91c1c}
   @keyframes setTabPulse{
-    0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,0),0 0 10px rgba(185,28,28,.35)}
-    50%{box-shadow:0 0 0 3px rgba(185,28,28,.25),0 0 18px rgba(239,68,68,.8)}}
-  @keyframes setTabSheen{to{transform:translateX(120%)}}
-  @media (prefers-reduced-motion:reduce){
-    .tabs button.set-tab,.tabs button.set-tab::after{animation:none}}
+    0%,100%{background-position:0% 50%;box-shadow:0 0 0 1px rgba(239,68,68,.55),0 0 14px rgba(239,68,68,.65)}
+    50%{background-position:100% 50%;box-shadow:0 0 0 3px rgba(239,68,68,.45),0 0 26px rgba(255,70,50,.95)}}
+  @keyframes setTabSheen{to{transform:translateX(130%)}}
   .set-panel{padding-bottom:18px}
   .set-panel[hidden],.grid[hidden],.search[hidden],.sortrow[hidden]{display:none}
   @media(max-width:560px){
