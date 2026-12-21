@@ -615,7 +615,7 @@
 
   <main class="grid" id="grid"></main>
 
-  <section class="entry-compare" id="entryCompare" aria-label="입문 패키지 비교">
+  <section class="entry-compare" id="entryCompare" aria-label="입문 패키지 비교" hidden>
     <h2>입문 패키지 비교</h2>
     <p class="ec-sub">시즌 단품 <b>10,000원</b> · 스페셜 단품 <b>20,000원</b><br>
       여러 종을 쓸 계획이면 패키지가 저렴</p>
@@ -899,7 +899,13 @@ function setDiscountRate(){
   var sub = setSubtotal();
   return sub > 0 ? setDiscountAmount() / sub * 100 : 0;
 }
+/* 할인 패키지(세트) 일시 중지 (사용자 2026-12-21): 일괄 구매 상품만
+   남기고 입문 패키지·니콘 세트 등 세트 패키지는 공개 페이지에서
+   숨긴다. 데이터는 지우지 않았으므로 false로 되돌리면 그대로 다시
+   열린다. 비교 블록·장바구니 패키지 추천도 함께 숨는다. */
+var SET_PACKAGES_PAUSED = true;
 function setAvailable(){
+  if(SET_PACKAGES_PAUSED) return false;
   return isActiveProduct(SET_PRODUCT) && SET_IDS.every(function(id){
     return isActiveProduct(byId[id]);
   });
@@ -982,10 +988,11 @@ function codeAppliesToSet(p){
 }
 function codeAmountForSet(p){
   if(!appliedCode || !codeAppliesToSet(p)) return 0;
-  if(!codeMinOrderMet() || !codeMinItemsMet()) return 0;
+  var pct = effectiveCodePercent();
+  if(!(pct > 0)) return 0;
   var o = setOriginalPrice(p);
   if(!(o > 0)) return 0;
-  var off = o - Math.round(o * (100 - appliedCode.percent) / 100);
+  var off = o - Math.round(o * (100 - pct) / 100);
   return off > 0 ? off : 0;
 }
 /* 배너·상세에 보여줄 세트 실가격: 세트 할인과 코드 할인 중 큰 쪽.
@@ -1006,6 +1013,7 @@ function setCodeWinsStandalone(p){
   return !!appliedCode && effSetPrice(p) < setPriceOf(p);
 }
 function newSetProducts(){
+  if(SET_PACKAGES_PAUSED) return [];
   return PRODUCTS.filter(function(p){
     return isSetProduct(p) && isActiveProduct(p);
   });
@@ -1115,7 +1123,7 @@ function priceText(p, covered, alloc){
     if(alloc && alloc[p.id]){
       var full = codeAmountForSet(p);
       return won(so - alloc[p.id])+" (정상가 "+won(so)+" · 할인코드 "+
-        appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인 세트"+
+        appliedCode.code+" "+rateLabel(displayCodePercent())+"% 할인 세트"+
         (full && alloc[p.id] < full ? " · 최대 할인 금액 적용" : "")+")";
     }
     if(setAmountOf(p) > 0)
@@ -1127,7 +1135,7 @@ function priceText(p, covered, alloc){
     if(alloc[p.id]){
       var full = codeDiscount(p);
       return won(p.price - alloc[p.id])+" (정상가 "+won(p.price)+" · 할인코드 "+
-        appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인"+
+        appliedCode.code+" "+rateLabel(displayCodePercent())+"% 할인"+
         (full && alloc[p.id] < full.off ? " · 최대 할인 금액 적용" : "")+")";
     }
     var saleOnly = saleState(p);
@@ -1166,7 +1174,7 @@ function badgesHtml(p){
   if(isSetProduct(p)){
     var sb = "";
     if(setCodeWinsStandalone(p))
-      sb += '<span class="badge code">할인코드 '+rateLabel(appliedCode.percent)+'% 할인</span>';
+      sb += '<span class="badge code">할인코드 '+rateLabel(displayCodePercent())+'% 할인</span>';
     else if(setAmountOf(p) > 0)
       sb += '<span class="badge sale'+dealTierClass(setRateOf(p))+'">세트 '+rateLabel(setRateOf(p))+'% 할인</span>';
     if(p.fix>0) sb += '<span class="badge">fix '+p.fix+'종 무료</span>';
@@ -1300,6 +1308,7 @@ function codeObjectOf(c){
           minOrderAmount:parseLimit(c.minOrderAmount),
           maxDiscountAmount:parseLimit(c.maxDiscountAmount),
           minItems:parseLimit(c.minItems, true),
+          tiers:parseCodeTiers(c.tiers),
           startsAt:c.startsAt || null, endsAt:c.endsAt || null};
 }
 /* 코드 할인 전 장바구니 합계(상품 정상가 합계) */
@@ -1330,6 +1339,52 @@ function codeTargetCount(){
 function codeMinItemsMet(){
   return !appliedCode || !appliedCode.minItems ||
     codeTargetCount() >= appliedCode.minItems;
+}
+/* 가변형 할인코드 단계: tiers:[{minItems, minAmount, percent}].
+   장바구니 코드 적용 대상 개수/합계가 단계 조건을 충족하면 그 단계
+   할인율이 적용되고, 기본 할인율과 단계 중 가장 큰 할인율이 최종
+   할인율이 된다. 단계 조건은 개수·금액 중 입력된 것만 본다(둘 다
+   있으면 둘 다 충족해야 한다). */
+function parseCodeTiers(raw){
+  if(!Array.isArray(raw)) return [];
+  var out = [];
+  raw.forEach(function(tr){
+    if(!tr || typeof tr !== "object") return;
+    var pct = Number(tr.percent);
+    if(!isFinite(pct) || pct <= 0 || pct > 100) return;
+    var mi = parseLimit(tr.minItems, true);
+    var ma = parseLimit(tr.minAmount);
+    if(!mi && !ma) return;
+    out.push({minItems:mi, minAmount:ma, percent:pct});
+  });
+  return out.sort(function(a,b){ return a.percent - b.percent; });
+}
+function codeTierMet(tr){
+  if(tr.minItems && codeTargetCount() < tr.minItems) return false;
+  if(tr.minAmount && cartSubtotal() < tr.minAmount) return false;
+  return true;
+}
+/* 지금 장바구니 기준 최종 할인율. 기본 조건(최소 개수·금액)을 못
+   채웠고 단계도 못 채웠으면 0(할인 없음). */
+function effectiveCodePercent(){
+  if(!appliedCode) return 0;
+  var pct = 0;
+  if(codeMinOrderMet() && codeMinItemsMet()) pct = appliedCode.percent || 0;
+  (appliedCode.tiers || []).forEach(function(tr){
+    if(codeTierMet(tr)) pct = Math.max(pct, tr.percent);
+  });
+  return pct;
+}
+/* 화면 표시용 할인율: 단계가 충족됐으면 그 할인율, 아직이면 기본 할인율 */
+function displayCodePercent(){
+  if(!appliedCode) return 0;
+  return effectiveCodePercent() || appliedCode.percent || 0;
+}
+function codeTierLabel(tr){
+  var parts = [];
+  if(tr.minItems) parts.push(tr.minItems+"개 이상");
+  if(tr.minAmount) parts.push(won(tr.minAmount)+" 이상");
+  return parts.join(" · ")+" 담으면 "+rateLabel(tr.percent)+"% 할인";
 }
 /* 최소 개수 진행 상태: 코드 적용 대상(적용 범위 안) 상품 개수만 센다.
    최소 개수 제한이 없는 코드면 null이라 진행 표시를 아예 그리지 않는다.
@@ -1411,11 +1466,14 @@ function codeLimitLabel(){
     parts.push("최대 할인 "+won(appliedCode.maxDiscountAmount));
   if(appliedCode.minItems)
     parts.push("최소 "+appliedCode.minItems+"개 구매");
+  (appliedCode.tiers || []).forEach(function(tr){
+    parts.push(codeTierLabel(tr));
+  });
   return parts.join(" · ");
 }
 /* 묶음에 코드 할인이 들어갈 수 있는지(범위·최소 주문 금액·최소 구매 개수) */
 function codeCanApplyToGroup(cats){
-  return codeAppliesToCats(cats) && codeMinOrderMet() && codeMinItemsMet();
+  return codeAppliesToCats(cats) && effectiveCodePercent() > 0;
 }
 /* 새로고침해도 유지: 저장소에는 코드 문자열만 두고(payload는 저장하지
    않는다), shop-data.json을 읽은 뒤 그 코드로 다시 복호화해 적용한다.
@@ -1463,17 +1521,19 @@ function codeDiscount(p){
   if(isSetProduct(p)) return null;
   if(!appliedCode || !isActiveProduct(p) || p.cat === "bundle" || !(p.price > 0)) return null;
   if(!codeAppliesToCat(p.cat)) return null;  /* 적용 범위 밖 상품은 할인 없음 */
-  if(!codeMinOrderMet() || !codeMinItemsMet()) return null;  /* 최소 주문 금액·최소 구매 개수 미달 시 적용 안 함 */
-  var price = Math.round(p.price * (100 - appliedCode.percent) / 100);
+  var pct = effectiveCodePercent();
+  if(!(pct > 0)) return null;  /* 기본·단계 조건 모두 미달이면 적용 안 함 */
+  var price = Math.round(p.price * (100 - pct) / 100);
   if(price >= p.price) return null;
-  return {price:price, off:p.price - price, rate:appliedCode.percent, source:"code"};
+  return {price:price, off:p.price - price, rate:pct, source:"code"};
 }
 /* 묶음(세트·일괄구매) 정상가 합계에 코드 할인율을 적용한 할인액.
    cats(구성 카테고리)가 모두 적용 범위 안에 들 때만 할인액을 돌려준다. */
 function codeAmountFor(sub, cats){
   if(!appliedCode || !(sub > 0) || !codeAppliesToCats(cats || [])) return 0;
-  if(!codeMinOrderMet() || !codeMinItemsMet()) return 0;     /* 최소 주문 금액·최소 구매 개수 미달 시 적용 안 함 */
-  var off = sub - Math.round(sub * (100 - appliedCode.percent) / 100);
+  var pct = effectiveCodePercent();
+  if(!(pct > 0)) return 0;
+  var off = sub - Math.round(sub * (100 - pct) / 100);
   return off > 0 ? off : 0;
 }
 /* 개별 할인·타임세일과 코드 할인 중 더 큰 할인 하나만 적용한다 */
@@ -1721,7 +1781,7 @@ function renderCodeBox(){
   if(appliedCode){
     /* 최소 개수 미달이면 "적용됨" 초록 표시 대신 주황 경고로 보여준다 */
     var progress = codeProgressState();
-    var pending = !!(progress && !progress.itemsMet);
+    var pending = !!(progress && !progress.itemsMet && !(effectiveCodePercent() > 0));
     box.className = "codebox applied"+(pending ? " pending" : "");
     var scopeNote = codeScope().length
       ? "적용 대상: "+esc(codeScopeLabel())+". "+
@@ -1733,9 +1793,12 @@ function renderCodeBox(){
         (codeMinOrderMet() ? "" : " (현재 장바구니 상품 합계 "+won(cartSubtotal())+")")+".");
     if(appliedCode.maxDiscountAmount)
       limitNotes.push("코드 할인 최대 "+won(appliedCode.maxDiscountAmount)+"까지 적용.");
+    (appliedCode.tiers || []).forEach(function(tr){
+      limitNotes.push(codeTierLabel(tr)+(codeTierMet(tr) ? " (적용 중)" : "")+".");
+    });
     /* 최소 개수는 작은 글씨 대신 아래 큰 진행 배너로 보여준다 */
     if(limitNotes.length) scopeNote += limitNotes.join(" ")+" ";
-    var hasDiscount = appliedCode.percent > 0;
+    var hasDiscount = appliedCode.percent > 0 || (appliedCode.tiers || []).length > 0;
     var appliedHtml;
     if(appliedCode.revealFree){
       /* 무료 공개 코드는 크게 알린다. 할인율 0%면 할인 표시는 하지 않는다.
@@ -1748,7 +1811,7 @@ function renderCodeBox(){
           '" aria-hidden="true">'+(pending ? "!" : "✓")+'</span>'+
         '<span><span class="code-free-title">무료 프리셋 공개</span>'+
         '<span class="code-free-sub">할인코드 <b>'+esc(appliedCode.code)+'</b> 적용됨'+
-          (hasDiscount ? ' · '+rateLabel(appliedCode.percent)+'% 할인' : '')+
+          (hasDiscount ? ' · '+rateLabel(displayCodePercent())+'% 할인' : '')+
           ' · 전체 탭 맨 위 '+
           (freeNames.length ? esc(freeNames.join(", "))+" " : "무료 프리셋 ")+
           '담기 가능</span></span></div>';
@@ -1757,7 +1820,7 @@ function renderCodeBox(){
         '<div class="code-applied"><span class="code-check'+(pending ? " pending" : "")+
           '" aria-hidden="true">'+(pending ? "!" : "✓")+'</span>'+
         '<span>할인코드 '+(pending ? "입력됨" : "적용됨")+': <b>'+esc(appliedCode.code)+'</b> ('+
-          rateLabel(appliedCode.percent)+'% 할인)</span></div>';
+          rateLabel(displayCodePercent())+'% 할인)</span></div>';
     }
     box.innerHTML = appliedHtml+
       '<button type="button" class="code-remove" id="codeRemove">해제</button>'+
@@ -1822,7 +1885,7 @@ function initCodeBox(){
       toast(unmet.length ? unmet.join(" · ")
         : appliedCode.revealFree
           ? "무료 프리셋 공개"+(appliedCode.percent > 0
-              ? " · 할인코드 "+rateLabel(appliedCode.percent)+"% 할인" : "")
+              ? " · 할인코드 "+rateLabel(displayCodePercent())+"% 할인" : "")
           : "할인코드 적용 · "+rateLabel(found.percent)+"% 할인");
     }).catch(function(){
       codeApplying = false;
@@ -2356,10 +2419,10 @@ function renderSet(){
   var setCodeWins = total < groupStandaloneTotal(SET_IDS, discount, true);
   if(tag){
     tag.textContent = setCodeWins
-      ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인"
+      ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
       : (discount > 0 ? "세트 "+rateLabel(setDiscountRate())+"% 할인" : "세트 상품");
     tag.className = "setdeal-tag" + dealTierClass(
-      setCodeWins ? appliedCode.percent : setDiscountRate());
+      setCodeWins ? displayCodePercent() : setDiscountRate());
   }
   var fixTag = document.getElementById("setFixTag");
   if(fixTag){
@@ -2392,7 +2455,7 @@ function setBannerHtml(p){
   var original = setOriginalPrice(p), eff = effSetPrice(p);
   var codeWins = setCodeWinsStandalone(p);
   var tag = codeWins
-    ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인"
+    ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
     : (setAmountOf(p) > 0 ? "세트 "+rateLabel(setRateOf(p))+"% 할인" : "세트 상품");
   var thumb = p.img
     ? '<button type="button" class="setdeal-thumb" data-detail="'+p.id+'" aria-label="'+
@@ -2407,7 +2470,7 @@ function setBannerHtml(p){
     thumb+
     '<div class="setdeal-main">'+
       '<div class="setdeal-tags"><span class="setdeal-tag'+
-        dealTierClass(codeWins ? appliedCode.percent : setRateOf(p))+'">'+esc(tag)+'</span>'+
+        dealTierClass(codeWins ? displayCodePercent() : setRateOf(p))+'">'+esc(tag)+'</span>'+
       (p.fix > 0 ? '<span class="setdeal-tag fix">fix '+p.fix+'종 무료</span>' : "")+
       '</div>'+
       '<h3><button type="button" class="namebtn" data-detail="'+p.id+'" aria-label="'+
@@ -2442,7 +2505,7 @@ function bulkBannerHtml(b){
   var priceVal = groupStandaloneTotal(ids, groupDiscAmt);
   var codeWins = priceVal < groupStandaloneTotal(ids, groupDiscAmt, true);
   var tag = codeWins
-    ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인"
+    ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
     : "일괄구매 "+rateLabel(b.rate)+"% 할인";
   var comp = b.desc
     ? '<p class="setdeal-comp">구성 <b>'+ids.length+'종</b> · '+
@@ -2454,7 +2517,7 @@ function bulkBannerHtml(b){
       esc(name)+'">'+
     '<div class="setdeal-main">'+
       '<div class="setdeal-tags"><span class="setdeal-tag'+
-        dealTierClass(codeWins ? appliedCode.percent : b.rate)+'">'+esc(tag)+'</span></div>'+
+        dealTierClass(codeWins ? displayCodePercent() : b.rate)+'">'+esc(tag)+'</span></div>'+
       '<h3>'+esc(name)+'</h3>'+
       '<p class="setdeal-desc">'+esc(bulkPackageDesc(b))+'</p>'+comp+
     '</div>'+
@@ -2669,7 +2732,7 @@ function renderGrid(){
   document.getElementById("grid").hidden = isSets;
   document.getElementById("searchRow").hidden = isSets;
   document.getElementById("sortRow").hidden = isSets;
-  document.getElementById("entryCompare").hidden = isSets;
+  document.getElementById("entryCompare").hidden = isSets || SET_PACKAGES_PAUSED;
   if(isSets) return;
   var list = visible();
   var pkgInc = cartPackageIncludes();
@@ -2773,7 +2836,7 @@ function openSetDetail(p){
   var priceLine = eff < o
     ? '<s class="was">'+won(o)+'</s> <b class="now">'+won(eff)+'</b> ('+
       (setCodeWinsStandalone(p)
-        ? "할인코드 "+esc(appliedCode.code)+" "+rateLabel(appliedCode.percent)+"% 할인"
+        ? "할인코드 "+esc(appliedCode.code)+" "+rateLabel(displayCodePercent())+"% 할인"
         : rateLabel(setRateOf(p))+"% 할인")+')'
     : won(o);
   document.getElementById("detailSheet").innerHTML =
@@ -2815,9 +2878,9 @@ function hintText(){
   var t = totals(), hints = [];
   var presetN = countIn("special")+countIn("season");
   function codeWinsOver(rate, cats){
-    return codeCanApplyToGroup(cats) && appliedCode.percent > rate;
+    return codeCanApplyToGroup(cats) && effectiveCodePercent() > rate;
   }
-  function codeLabel(){ return "할인코드 "+esc(appliedCode.code)+" "+rateLabel(appliedCode.percent)+"% 할인"; }
+  function codeLabel(){ return "할인코드 "+esc(appliedCode.code)+" "+rateLabel(displayCodePercent())+"% 할인"; }
   function standalone(ids, rate){
     var sub = subtotalIds(ids);
     return won(groupStandaloneTotal(ids, Math.round(sub * rate / 100)));
@@ -2873,7 +2936,7 @@ function hintText(){
   if(t.setAll && !t.bundleAll) hints.push(t.codeSet
     ? "스페셜 올인+20세트 30종 적용 · "+codeLabel()+". 포함 프리셋 fix 함께 제공."
     : "스페셜 올인+20세트 30종 적용 · "+rateLabel(setDiscountRate())+"% 할인. 포함 프리셋 fix 함께 제공.");
-  else if(!t.bundleAll && t.setN>=20){
+  else if(!SET_PACKAGES_PAUSED && !t.bundleAll && t.setN>=20){
     var setPrice = won(groupStandaloneTotal(SET_IDS, setDiscountAmount()));
     hints.push(codeWinsOver(setDiscountRate(), ["special","season"])
       ? "세트 구성 30종 중 "+t.setN+"종 담김 — 30종 모두 담으면 "+codeLabel()+"("+setPrice+") 적용."
@@ -2917,7 +2980,7 @@ function upsellHtml(t){
   var presetSingles = paid.filter(function(p){
     return p.cat === "special" || p.cat === "season"; });
   if(presetSingles.length >= 2){
-    var entryPkgs = [byId[176], byId[177]].filter(function(p){
+    var entryPkgs = (SET_PACKAGES_PAUSED ? [] : [byId[176], byId[177]]).filter(function(p){
       return p && isSetProduct(p) && isActiveProduct(p) && !cart[p.id]; });
     if(entryPkgs.length){
       var rows = entryPkgs.map(function(pkg){
@@ -3051,7 +3114,7 @@ function renderCart(){
   document.getElementById("cartHint").innerHTML = hintText();
   var rows = '<div class="r"><span>상품 합계 ('+t.n+'종)</span><span>'+won(t.sub)+'</span></div>';
   if(t.dItem)   rows += '<div class="r disc"><span>개별 할인 ('+t.itemN+'종)</span><span>−'+won(t.dItem)+'</span></div>';
-  var codeRowLabel = appliedCode ? '할인코드 '+esc(appliedCode.code)+' ('+rateLabel(appliedCode.percent)+'%'+
+  var codeRowLabel = appliedCode ? '할인코드 '+esc(appliedCode.code)+' ('+rateLabel(displayCodePercent())+'%'+
     (t.codeItemN ? ' · '+t.codeItemN+'종' : '')+
     (t.codeGroups.length ? ' · '+esc(t.codeGroups.join(", ")) : '')+
     (t.codeCapped ? ' · 최대 할인 금액 적용' : '')+')' : '';
@@ -3154,7 +3217,7 @@ function orderLines(){
       " (구성 범위: "+info.scopeLabel+" 전체 · 정상가 "+won(info.sub)+
       " · "+(info.codeWins
         ? "할인코드 "+appliedCode.code+" "+
-          rateLabel(appliedCode.percent)+"% 할인"
+          rateLabel(displayCodePercent())+"% 할인"
         : rateLabel(info.rate)+"% 할인")+
       " · 할인 가격 "+won(info.effPrice)+")");
     if(info.scope === "special+season")
@@ -3163,7 +3226,7 @@ function orderLines(){
   });
   if(t.setAll && !t.bundleAll){
     lines.push("- 스페셜 프리셋 올인+20세트 30종 (정상가 "+won(setSubtotal())+" · "+
-      (t.codeSet ? "할인코드 "+appliedCode.code+" "+rateLabel(appliedCode.percent)+"% 할인 세트"
+      (t.codeSet ? "할인코드 "+appliedCode.code+" "+rateLabel(displayCodePercent())+"% 할인 세트"
                  : rateLabel(setDiscountRate())+"% 할인 세트")+")");
     SET_IDS.map(function(id){return byId[id];}).filter(Boolean)
       .sort(function(a,b){ return PRODUCTS.indexOf(a)-PRODUCTS.indexOf(b); })
@@ -3207,12 +3270,12 @@ function orderText(){
   var out = ["안녕하세요, 프리셋 주문합니다.","","[주문 상품]"].concat(orderLines());
   out.push("", "상품 합계: "+won(t.sub));
   if(t.dItem)   out.push("개별 할인 ("+t.itemN+"종): −"+won(t.dItem));
-  if(appliedCode && appliedCode.percent === 0)
+  if(appliedCode && appliedCode.percent === 0 && !(appliedCode.tiers || []).length)
     out.push("할인코드 "+appliedCode.code+
       (appliedCode.revealFree ? " (무료 프리셋 공개)" : ""));
   else if(appliedCode) out.push("할인코드 "+appliedCode.code+" ("+
     (appliedCode.revealFree ? "무료 프리셋 공개 · " : "")+
-    rateLabel(appliedCode.percent)+"% 할인"+
+    rateLabel(displayCodePercent())+"% 할인"+
     " · 적용 범위: "+(codeScopeLabel() || "없음")+
     (codeLimitLabel() ? " · "+codeLimitLabel() : "")+
     (t.codeGroups.length ? " · "+t.codeGroups.join(", ") : "")+
@@ -3416,7 +3479,7 @@ document.getElementById("addSet").addEventListener("click", function(){
   renderAll();
   toast(done ? "세트 30종 제외"
     : "세트 30종 담음 · "+(totals().codeSet
-        ? "할인코드 "+rateLabel(appliedCode.percent)+"% 할인"
+        ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
         : rateLabel(setDiscountRate())+"% 할인")+" 적용");
 });
 /* 동기화된 섬네일 주소가 깨져도 빈 이미지 아이콘 대신 상품명 표지를 보여준다. */
@@ -3592,10 +3655,10 @@ function submitOrder(){
     "주문 내용": orderText()
   };
   if(appliedCode)
-    payload["할인코드"] = appliedCode.percent === 0
+    payload["할인코드"] = (appliedCode.percent === 0 && !(appliedCode.tiers || []).length)
       ? appliedCode.code+(appliedCode.revealFree ? " (무료 프리셋 공개)" : "")
       : appliedCode.code+" ("+(appliedCode.revealFree ? "무료 프리셋 공개 · " : "")+
-        rateLabel(appliedCode.percent)+"% 할인"+
+        rateLabel(displayCodePercent())+"% 할인"+
         " · 적용 범위: "+(codeScopeLabel() || "없음")+
         (codeLimitLabel() ? " · "+codeLimitLabel() : "")+
         (t.codeCapped ? " · 최대 할인 금액 적용" : "")+" · −"+won(t.dCode)+")";
