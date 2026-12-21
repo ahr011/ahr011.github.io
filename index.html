@@ -1088,7 +1088,7 @@ function saleTimerHtml(p){
 function countdownHtml(label, endsAt, cls){
   if(!endsAt || endsAt <= Date.now()) return "";
   return '<div class="'+(cls || "sale-timer")+'" data-countdown-end="'+endsAt+'">'+
-    label+' '+fmtSaleEnd(endsAt)+'까지 · 남은 시간 <span data-remain>'+
+    '남은 시간 <span data-remain>'+
     fmtCountdown(endsAt - Date.now())+'</span></div>';
 }
 function badgesHtml(p){
