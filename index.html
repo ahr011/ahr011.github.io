@@ -1304,7 +1304,7 @@ function displayCodePercent(){
 function codeTierLabel(tr){
   var parts = [];
   if(tr.minItems) parts.push(tr.minItems+"개 이상");
-  if(tr.minAmount) parts.push(won(tr.minAmount)+" 이상");
+  if(tr.minAmount) parts.push("할인 전 "+won(tr.minAmount)+" 이상");
   return parts.join(" · ")+" 담으면 "+rateLabel(tr.percent)+"% 할인";
 }
 /* 다음 단계 안내: 지금 할인율보다 높은 단계 중 아직 못 채운 가장
@@ -1324,7 +1324,7 @@ function codeTierGuide(){
     if(next.minItems && codeTargetCount() < next.minItems)
       remain.push((next.minItems - codeTargetCount())+"개");
     if(next.minAmount && cartSubtotal() < next.minAmount)
-      remain.push(won(next.minAmount - cartSubtotal()));
+      remain.push("할인 전 "+won(next.minAmount - cartSubtotal())+"어치");
     return {met:false, text:remain.length
       ? "다음 단계: "+remain.join("·")+" 추가 시 "+rateLabel(next.percent)+"% 할인 적용"
       : "다음 단계: "+codeTierLabel(next)};
