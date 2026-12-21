@@ -1406,8 +1406,9 @@ function codeTierGuide(){
       remain.push((next.minItems - codeTargetCount())+"개");
     if(next.minAmount && cartSubtotal() < next.minAmount)
       remain.push(won(next.minAmount - cartSubtotal()));
-    return {met:false, text:"다음 단계: "+codeTierLabel(next)+
-      (remain.length ? " · "+remain.join("·")+" 추가 시 추가 할인" : "")};
+    return {met:false, text:remain.length
+      ? "다음 단계: "+remain.join("·")+" 추가 시 "+rateLabel(next.percent)+"% 할인 적용"
+      : "다음 단계: "+codeTierLabel(next)};
   }
   var applied = null;
   appliedCode.tiers.forEach(function(tr){
@@ -1415,7 +1416,7 @@ function codeTierGuide(){
       applied = tr;
   });
   if(applied)
-    return {met:true, text:"가변 단계 적용 중 · "+rateLabel(applied.percent)+"% 할인"};
+    return {met:true, text:"다음 단계 도달 · "+rateLabel(applied.percent)+"% 할인 적용 중"};
   return null;
 }
 /* 최소 개수 진행 상태: 코드 적용 대상(적용 범위 안) 상품 개수만 센다.
@@ -1437,14 +1438,19 @@ function codeProgressTexts(s){
   var scope = codeScope();
   var scopeLabel = codeScopeLabel();
   var scopePrefix = (scope.indexOf("all") >= 0 || !scopeLabel) ? "" : scopeLabel+" ";
+  var basePct = appliedCode.percent || 0;
   if(!s.itemsMet)
-    return {title:s.need+"개 이상 할인 적용",
-            status:"할인 미적용 · "+scopePrefix+s.remain+"개 부족"};
+    return {title:s.need+"개 이상 "+(basePct ? rateLabel(basePct)+"% 적용" : "할인 적용"),
+            status:(basePct ? rateLabel(basePct)+"% 할인 미적용" : "할인 미적용")+
+              " · "+scopePrefix+s.remain+"개 부족"};
   /* 개수 도달 후에는 분수·"N개 충족" 문구를 빼고 적용 개수만 계속
      늘려 보여준다 (최소 개수가 상한처럼 보이지 않게) */
-  if(s.orderMet)
-    return {title:"할인 적용 중!", status:""};
-  return {title:"개수 조건 충족",
+  if(s.orderMet){
+    var curPct = effectiveCodePercent() || basePct;
+    return {title:curPct ? rateLabel(curPct)+"% 할인 적용 중!" : "할인 적용 중!",
+            status:""};
+  }
+  return {title:"개수 조건 충족"+(basePct ? " · "+rateLabel(basePct)+"% 적용 대기" : ""),
           status:"최소 주문 금액 미달 · 할인 미적용"};
 }
 function codeProgressCountHtml(s){
@@ -1924,8 +1930,9 @@ function initCodeBox(){
       if(!codeMinOrderMet())
         unmet.push(won(appliedCode.minOrderAmount)+" 이상 주문 시 사용 가능");
       if(!codeMinItemsMet())
-        unmet.push(appliedCode.minItems+"개 이상 할인 적용 (현재 "+
-          codeTargetCount()+"/"+appliedCode.minItems+"개)");
+        unmet.push(appliedCode.minItems+"개 이상 "+
+          (appliedCode.percent ? rateLabel(appliedCode.percent)+"% 적용" : "할인 적용")+
+          " (현재 "+codeTargetCount()+"/"+appliedCode.minItems+"개)");
       toast(unmet.length ? unmet.join(" · ")
         : appliedCode.revealFree
           ? "무료 프리셋 공개"+(appliedCode.percent > 0
@@ -3227,7 +3234,8 @@ function toggle(id){
   var progress = codeProgressState();
   if(progress){
     if(progress.itemsMet && progress.orderMet)
-      msg += " · 할인 적용 중! · 적용 "+progress.count+"개";
+      msg += " · "+(effectiveCodePercent() ? rateLabel(effectiveCodePercent())+"% " : "")+
+        "할인 적용 중! · 적용 "+progress.count+"개";
     else if(progress.itemsMet)
       msg += " · 할인 미적용 (최소 주문 금액 미달)";
     else
