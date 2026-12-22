@@ -1909,7 +1909,15 @@ function syncCodesFromShopData(data){
 }
 
 var cart = {};           // id -> true
-var activeCat = "all";
+/* 탭 딥링크: ?cat=nikon 처럼 열면 해당 탭이 선택된 상태로 시작한다.
+   ?genre=, ?code=, ?owner=1 과 함께 써도 서로 건드리지 않는다. */
+var activeCat = (function(){
+  var keys = ["all","timesale","sets","special","season","canon","nikon","bundle"];
+  try{
+    var c = new URLSearchParams(window.location.search).get("cat") || "";
+    return keys.indexOf(c) >= 0 ? c : "all";
+  }catch(e){ return "all"; }
+})();
 var query = "";
 /* 장르 필터: 분류는 shop-data.json 상품의 genres 배열(관리자에서 수동 관리)이
    정한다. genres가 없거나 빈 상품은 '전체'에서만 보인다.
@@ -3402,7 +3410,16 @@ document.addEventListener("click", function(e){
     return;
   }
   var cat = e.target.closest("[data-cat]");
-  if(cat){ activeCat = cat.getAttribute("data-cat"); renderTabs(); renderGrid();
+  if(cat){ activeCat = cat.getAttribute("data-cat");
+    /* 주소창의 cat만 바꾸고 code·genre 등 다른 파라미터는 그대로 둔다.
+       전체 탭이면 cat을 지워 기본 주소로 돌아간다. */
+    try{
+      var cu = new URL(window.location.href);
+      if(activeCat==="all") cu.searchParams.delete("cat");
+      else cu.searchParams.set("cat", activeCat);
+      window.history.replaceState(window.history.state, "", cu.toString());
+    }catch(err){}
+    renderTabs(); renderGrid();
     if(activeCat==="sets"){
       var tb = document.querySelector(".toolbar");
       if(tb) window.scrollTo({top:Math.max(0, tb.offsetTop), behavior:"smooth"});
