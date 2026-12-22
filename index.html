@@ -408,6 +408,10 @@
   .sheet .img-placeholder{border:1px solid var(--line);border-radius:12px;margin-bottom:14px;padding:22px}
   .sheet .img-placeholder .ph-name{font-size:clamp(26px,6vw,38px)}
   .desc{color:var(--dim);font-size:14.5px;line-height:1.75;white-space:pre-line;margin:10px 0}
+  .guide-note{color:var(--text);font-size:15.5px;font-weight:600;line-height:1.65;
+    background:#241a08;border:1px solid var(--amber);border-radius:12px;
+    padding:12px 14px;margin:12px 0;word-break:keep-all}
+  .guide-note b{color:var(--amber2);font-weight:900}
   .bloglink{color:var(--amber2);font-size:14px;font-weight:600;display:inline-block;padding:8px 0}
   .items{margin:12px 0;border-top:1px solid var(--line)}
   .item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -2525,7 +2529,7 @@ function bulkBannerHtml(b){
       '<p class="setdeal-desc">'+esc(bulkPackageDesc(b))+'</p>'+comp+
       ((b.scope==="special" || b.scope==="special+season")
         ? '<p class="setdeal-desc"><b>스페셜 프리셋 전용 가이드북 자동 동봉</b> — '+
-          '레벨 2 심층 레퍼런스 매뉴얼(67쪽 · XMP 37개 실측)이 함께 발송됩니다. '+
+          '레벨 2 심층 레퍼런스 매뉴얼(67쪽)이 함께 발송됩니다. '+
           '(시즌 프리셋은 확장 예정)</p>' : '')+
       countdownHtml("할인 패키지", b.endsAt)+
     '</div>'+
@@ -2792,8 +2796,8 @@ function openDetail(id){
   var fixLine = p.fix>0 ? '<p class="desc">파생 버전 fix '+p.fix+'종 무료 포함.</p>' : "";
   /* 가이드북 동봉 안내(2026-12-22): 스페셜 프리셋 전용, 시즌은 확장 예정 */
   var guideLine = p.cat==="special"
-    ? '<p class="desc"><b>스페셜 프리셋 전용 가이드북 자동 동봉</b> — '+
-      '01_공통_사용설명서 + 이 프리셋 레벨 1 색감 해설 가이드가 함께 발송됩니다. '+
+    ? '<p class="guide-note"><b>스페셜 프리셋 전용 가이드북 동봉</b> — '+
+      '01_공통_사용설명서 + 이 프리셋 레벨 1 간단 색감 가이드가 함께 발송됩니다. '+
       '(시즌 프리셋은 확장 예정)</p>' : "";
   var presetPkg = visibleBulkPackages().filter(function(b){
     return b.scope === "special+season";
