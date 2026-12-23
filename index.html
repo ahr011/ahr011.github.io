@@ -7,16 +7,21 @@
 <link rel="icon" href="data:," />
 <title>SUN FILM 햇빛가리개 — 필름 프리셋</title>
 <meta name="description" content="스페셜 10종, 시즌 130종, 캐논 픽쳐스타일 13종, 니콘 픽쳐컨트롤 11종." />
-<!-- 사장님 본인 접속 제외: ?owner=1 로 한 번 들어오면 이 브라우저는 이후 조회수·GA 집계에서 빠짐 -->
+<!-- 사장님·Muse 확인 접속 제외: ?owner=1 로 한 번 들어오면 이 브라우저는 이후 조회수·GA 집계에서 빠짐.
+     Muse 확인은 ?muse=1 을 붙이고, 자동화 브라우저(webdriver·headless)는 파라미터 없이 열어도 집계에서 빠짐 -->
 <script>
 (function(){
   var isOwner = false;
   try {
-    if (new URLSearchParams(window.location.search).get('owner') === '1') {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('owner') === '1') {
       try { window.localStorage.setItem('sunfilm_owner', '1'); } catch (e) {}
       isOwner = true;
     }
+    if (params.get('muse') === '1') isOwner = true;
     if (!isOwner && window.localStorage.getItem('sunfilm_owner') === '1') isOwner = true;
+    if (!isOwner && (navigator.webdriver === true
+        || /HeadlessChrome|Headless|Playwright|Puppeteer/i.test(navigator.userAgent || ''))) isOwner = true;
   } catch (e) {}
   window.__sunfilmOwner = isOwner;
   if (isOwner) window['ga-disable-G-JBBKGK8WDY'] = true;
@@ -4888,14 +4893,19 @@ renderAll();
 startSaleTimer();
 loadShopData();
 </script>
-<!-- 방문 조회수 카운터: 페이지가 열릴 때마다 1 증가, 화면에는 보이지 않음. 사장님 브라우저(sunfilm_owner=1)에서는 불러오지 않음 -->
+<!-- 방문 조회수 카운터: 페이지가 열릴 때마다 1 증가, 화면에는 보이지 않음.
+     사장님 브라우저(sunfilm_owner=1)·Muse 확인(?muse=1)·자동화 브라우저에서는 불러오지 않음 -->
 <script>
 (function(){
   var isOwner = window.__sunfilmOwner === true;
   if (!isOwner) {
     try {
-      isOwner = new URLSearchParams(window.location.search).get('owner') === '1'
-        || window.localStorage.getItem('sunfilm_owner') === '1';
+      var params = new URLSearchParams(window.location.search);
+      isOwner = params.get('owner') === '1'
+        || params.get('muse') === '1'
+        || window.localStorage.getItem('sunfilm_owner') === '1'
+        || navigator.webdriver === true
+        || /HeadlessChrome|Headless|Playwright|Puppeteer/i.test(navigator.userAgent || '');
     } catch (e) {}
   }
   if (isOwner) return;
