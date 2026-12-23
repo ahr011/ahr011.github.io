@@ -3185,6 +3185,25 @@ function renderAll(){
   renderSet(); renderBulk(); renderTabs(); renderGrid(); renderCartBar(); renderCart();
 }
 
+
+/* GA4 전자상거래 이벤트 (2026-12-23 피클 스펙, 사용자 승인).
+   개인정보는 보내지 않는다. 금액은 숫자, 통화 KRW. */
+function gaItems(ids){
+  return ids.map(function(id){ return byId[id]; }).filter(Boolean).map(function(p){
+    return {item_id: String(p.id), item_name: p.name,
+      item_category: CAT_LABEL[p.cat] || p.cat || "",
+      price: Math.max(0, Math.round(Number(p.price) || 0)), quantity: 1};
+  });
+}
+function gaEvent(name, params){
+  try{
+    if(typeof gtag === "function"){
+      params.currency = "KRW";
+      gtag("event", name, params);
+    }
+  }catch(e){}
+}
+
 function toggle(id){
   if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
   if(orderDone){ toast("접수 완료 · 확인하고 닫아주세요"); return; }
@@ -3192,7 +3211,13 @@ function toggle(id){
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
      (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
   if(cart[id]){ delete cart[id]; clearPreferredBulkForIds([id]); }
-  else cart[id]=true;
+  else{
+    cart[id]=true;
+    gaEvent("add_to_cart", {
+      value: Math.max(0, Math.round(Number(product.price) || 0)),
+      items: gaItems([id])
+    });
+  }
   renderAll();
   var p = byId[id];
   var msg = cart[id] ? p.name+" 담음" : p.name+" 제외";
@@ -3535,6 +3560,7 @@ document.getElementById("sortPopular").addEventListener("click", function(){
 });
 document.getElementById("openCart").addEventListener("click", function(){
   renderCart();
+  gaEvent("begin_checkout", {value: totals().total, items: gaItems(cartIds())});
   openOverlay("cartOv");
 });
 /* 장바구니 비우기: 실수 방지용 확인 창을 거친 뒤 한 번에 비운다.
@@ -3824,6 +3850,20 @@ function submitOrder(){
         free_order: freeOrder ? 1 : 0
       });
     }catch(e){}
+    /* purchase는 접수 API 성공 응답(confirmed)일 때만, 주문번호당 1회만 발화한다. */
+    if(confirmed){
+      try{
+        var gaKey = "ga4_purchase_" + orderRef;
+        if(!sessionStorage.getItem(gaKey)){
+          sessionStorage.setItem(gaKey, "1");
+          gaEvent("purchase", {
+            transaction_id: orderRef,
+            value: t.total,
+            items: gaItems(cartIds())
+          });
+        }
+      }catch(e){}
+    }
     showOrderDone();
     orderSending = false;
     /* orderSnapshot은 확인하고 닫기(resetOrder) 전까지 유지해서
