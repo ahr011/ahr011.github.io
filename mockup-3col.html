@@ -4934,7 +4934,8 @@ loadShopData();
     st.textContent = on ? [
       '.grid{grid-template-columns:repeat(3,1fr)!important;gap:8px!important}',
       '.grid .card{border-radius:12px!important}',
-      '.grid .thumb img{aspect-ratio:4/3!important}',
+      '.grid .thumb{aspect-ratio:4/3!important;overflow:hidden!important}',
+      '.grid .thumb img{width:100%!important;height:100%!important;object-fit:cover!important}',
       '.grid .thumb-placeholder{aspect-ratio:4/3!important;padding:8px!important}',
       '.grid .thumb-placeholder .ph-name{font-size:13px!important;line-height:1.3!important;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
       '.grid .thumb-placeholder .ph-cat{font-size:10px!important}',
