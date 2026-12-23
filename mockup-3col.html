@@ -4931,7 +4931,7 @@ loadShopData();
   var st=document.getElementById('mockStyle');
   var b2=document.getElementById('mock2'), b3=document.getElementById('mock3');
   function set(on){
-    st.textContent = on ? [
+    st.textContent = '@media(max-width:639px){' + (on ? [
       '.grid{grid-template-columns:repeat(3,1fr)!important;gap:8px!important}',
       '.grid .card{border-radius:12px!important}',
       '.grid .thumb{aspect-ratio:4/3!important;overflow:hidden!important}',
@@ -4955,7 +4955,7 @@ loadShopData();
       '.grid .thumb img{width:100%!important;height:100%!important;object-fit:cover!important}',
       '.grid .meta{padding:8px 10px 9px!important;gap:5px!important}',
       '.grid .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
-    ].join('');
+    ] .join('')) + '}';
     b2.style.background = on ? '#33291d' : '#f5a623';
     b2.style.color = on ? '#f2e6d5' : '#1a1206';
     b3.style.background = on ? '#f5a623' : '#33291d';
