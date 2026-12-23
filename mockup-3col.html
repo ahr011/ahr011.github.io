@@ -4950,13 +4950,19 @@ loadShopData();
       '.grid .add{width:auto!important;min-height:30px!important;padding:5px 9px!important;font-size:12px!important;border-radius:8px!important}',
       '.grid .sale-timer{font-size:12px!important}',
       '.grid .sale-timer .sale-remain{font-size:13px!important}'
-    ].join('') : '';
+    ].join('') : [
+      '.grid .thumb{aspect-ratio:4/3!important;overflow:hidden!important}',
+      '.grid .thumb img{width:100%!important;height:100%!important;object-fit:cover!important}',
+      '.grid .meta{padding:8px 10px 9px!important;gap:5px!important}',
+      '.grid .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    ].join('');
     b2.style.background = on ? '#33291d' : '#f5a623';
     b2.style.color = on ? '#f2e6d5' : '#1a1206';
     b3.style.background = on ? '#f5a623' : '#33291d';
     b3.style.color = on ? '#1a1206' : '#f2e6d5';
   }
   b2.addEventListener('click',function(){set(false)});
+  set(false);
   b3.addEventListener('click',function(){set(true)});
 })();
 </script>
