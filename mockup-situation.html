@@ -2728,7 +2728,7 @@ function situationForQuery(q){
   }
   return best;
 }
-var QUERY_STOPWORDS = ["때","날","사진","프리셋","추천","어울리는","좋은","맞는","보정","색감","느낌","쓸","사용할","찍은","찍을"];
+var QUERY_STOPWORDS = ["때","날","사진","프리셋","추천","어울리는","좋은","맞는","보정","색감","느낌","쓸","사용할","찍은","찍을","올","오는","오면","내리는","내릴","내리면","하기","할"];
 function queryTokens(q){
   var tokens = String(q||"").trim().toLowerCase().split(/\s+/).filter(Boolean);
   var kept = tokens.filter(function(t){ return QUERY_STOPWORDS.indexOf(t) < 0; });
