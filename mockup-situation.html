@@ -529,7 +529,7 @@
 <div style="background:#f5a623;color:#241703;text-align:center;padding:10px 14px;font-weight:800;font-size:14px">목업 — 실제 공개 페이지가 아닙니다 · 상황 칩과 상황 검색만 추가한 시안 · 주문은 되지 않습니다</div>
 
 <div class="notice">
-  <a id="discountNotice" href="https://blog.naver.com/ahr011/224527047547" target="_blank" rel="noopener">블로그 할인 공지 보기 · 스페셜·시즌 전 프리셋 가이드북 동봉 · 일괄구매 시 113쪽 심층 매뉴얼 ↗</a>
+  <a id="discountNotice" href="https://blog.naver.com/ahr011/224527047547" target="_blank" rel="noopener">블로그 할인 공지 보기 · 스페셜·시즌 전 프리셋 가이드북 동봉 · 일괄구매 시 113쪽 심층 매뉴얼 ↗</a><a href="https://drive.google.com/file/d/199DZTIEv7QRnOVKFbSld7M2IwumPQfct/preview" target="_blank" rel="noopener">146종 프리셋 선택 도감 보기 ↗</a>
 </div>
 
 <div class="wrap">
@@ -2565,7 +2565,10 @@ function bulkBannerHtml(b){
         dealTierClass(codeWins ? displayCodePercent() : b.rate)+'">'+esc(tag)+'</span></div>'+
       '<h3>'+esc(name)+'</h3>'+
       '<p class="setdeal-desc">'+esc(bulkPackageDesc(b))+'</p>'+comp+
-      ((b.scope==="special" || b.scope==="special+season")
+      (b.scope==="special+season"
+        ? '<p class="setdeal-desc"><b>146종 마스터 통합 가이드북 동봉</b> — '+
+          '전 프리셋을 한 권으로 정리한 일괄 구매자 전용 가이드북과 레벨 2 심층 레퍼런스 매뉴얼(113쪽)이 함께 발송됩니다.</p>'
+        : b.scope==="special"
         ? '<p class="setdeal-desc"><b>스페셜 프리셋 전용 가이드북 동봉</b> — '+
           '레벨 2 심층 레퍼런스 매뉴얼(113쪽, 스페셜 fix 27종 가이드 포함)이 함께 발송됩니다.</p>' : '')+
       countdownHtml("할인 패키지", b.endsAt)+
@@ -3653,7 +3656,17 @@ document.addEventListener("error", function(e){
   img.outerHTML = placeholderHtml(p, img.classList.contains("img"));
 }, true);
 document.getElementById("q").addEventListener("input", function(e){
-  query = e.target.value; renderGrid();
+  query = e.target.value;
+  if(situationForQuery(query)){
+    activeSituation = "";
+    activeGenre = "전체";
+    if(activeCat !== "all" && activeCat !== "special" && activeCat !== "season"){
+      activeCat = "all";
+      renderAll();
+      return;
+    }
+  }
+  renderGrid();
 });
 /* 인기순 토글: 켜면 현재 탭·검색 결과 안에서 2025–2026 판매량
    많은 순으로, 다시 누르면 원래 기본 순서로 돌아간다. */
