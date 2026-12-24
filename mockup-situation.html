@@ -507,8 +507,9 @@
   .situation-row{display:flex;align-items:center;gap:8px;padding:12px 0 0}
   .situation-row[hidden]{display:none}
   .situation-label{flex:none;font-size:13px;font-weight:800;color:var(--amber2)}
-  .situation-chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;
+  .situation-chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;flex:1;min-width:0;
     overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .situation-row #sortPopular{flex:none;margin-left:0}
   .situation-chips::-webkit-scrollbar{display:none}
   .situation-chips button{flex:none;background:var(--panel);border:1px solid var(--line);color:var(--text);
     border-radius:999px;padding:7px 13px;min-height:36px;font-size:13.5px;font-weight:700;cursor:pointer}
@@ -556,13 +557,9 @@
   <div class="situation-row" id="situationRow">
     <span class="situation-label">상황으로 찾기</span>
     <div class="situation-chips" id="situationChips" role="group" aria-label="상황 추천 필터"></div>
-  </div>
-  <p class="situation-info" id="situationInfo" hidden></p>
-
-  <div class="sortrow" id="sortRow">
-    <div class="genre-chips" id="genreChips" role="group" aria-label="장르 필터"></div>
     <button type="button" id="sortPopular" class="sort-btn on" aria-pressed="true">인기순 ✓</button>
   </div>
+  <p class="situation-info" id="situationInfo" hidden></p>
 
   <section class="set-panel" id="setPanel" aria-label="할인 패키지" hidden>
   <div id="packageGroups"></div>
@@ -2695,8 +2692,14 @@ function renderTabs(){
 var SITUATIONS = [{"key": "sunny", "label": "맑은 날·야외", "chip": true, "keywords": ["맑은날", "맑음", "야외", "주간", "햇빛", "쨍한날", "sunny"], "ids": [14, 15, 17, 18, 19, 22, 23, 29, 30, 32, 33, 35, 37, 38, 39, 41, 42, 43, 45, 46, 48, 49, 52, 53, 58, 59, 61, 62, 63, 64, 72, 82, 83, 84, 92, 94, 95, 96, 100, 102, 108, 109, 110, 112, 115, 116, 122, 125, 132, 133, 135, 137, 140, 3, 4]}, {"key": "indoor", "label": "흐린 날·실내", "chip": true, "keywords": ["흐린날", "흐림", "실내", "어두움", "어두운", "저조도", "비오는날", "카페", "아기", "indoor", "overcast"], "ids": [13, 24, 27, 28, 31, 34, 36, 44, 47, 51, 55, 60, 78, 80, 81, 86, 106, 113, 114, 121, 124, 9]}, {"key": "portrait", "label": "인물·스냅", "chip": true, "keywords": ["인물", "스냅", "피부톤", "여친", "portrait"], "ids": [13, 20, 24, 26, 28, 30, 34, 38, 41, 42, 43, 44, 46, 47, 48, 51, 55, 75, 76, 78, 80, 81, 84, 85, 86, 88, 93, 97, 103, 105, 106, 107, 111, 113, 114, 117, 128, 129, 137, 139, 1, 2, 3, 4, 7, 8, 9, 10]}, {"key": "night", "label": "야간·스트릿", "chip": true, "keywords": ["야간", "밤", "야경", "도심야경", "밤거리", "스트릿", "night", "street"], "ids": [11, 12, 16, 25, 36, 40, 50, 56, 57, 69, 70, 71, 73, 74, 75, 76, 77, 79, 87, 118, 119, 120, 121, 123, 124, 126, 127, 130, 131, 134, 136, 138, 1, 5, 6, 8]}, {"key": "travel", "label": "여행·도시", "chip": true, "keywords": ["여행", "도시", "도심", "travel", "city"], "ids": [12, 21, 25, 41, 45, 49, 53, 58, 65, 66, 67, 68, 69, 70, 71, 72, 73, 77, 82, 89, 109, 110, 118, 120, 130, 132, 133, 134, 135, 136, 4]}, {"key": "film", "label": "필름·레트로", "chip": true, "keywords": ["필름", "레트로", "film", "retro"], "ids": [14, 15, 17, 18, 20, 21, 22, 23, 26, 27, 31, 32, 33, 39, 54, 59, 60, 63, 65, 66, 67, 68, 70, 83, 85, 87, 90, 91, 97, 98, 99, 101, 102, 103, 104, 106, 107, 108, 111, 112, 115, 116, 117, 119, 140, 2, 5, 6, 7, 10]}, {"key": "bw", "label": "흑백", "chip": false, "keywords": ["흑백", "모노크롬", "bw", "blackandwhite"], "ids": [16, 35, 62, 79, 88]}, {"key": "season", "label": "계절·꽃", "chip": false, "keywords": ["계절", "꽃", "벚꽃", "봄", "여름", "가을", "겨울", "flower"], "ids": [37, 38, 53, 54, 58, 61, 64, 89, 104, 122, 3]}, {"key": "base", "label": "기본·베이스", "chip": false, "keywords": ["기본", "베이스", "베이직", "base", "basic"], "ids": [11, 19, 29, 52, 55, 92, 93, 94, 95, 96, 123, 125]}];
 var activeSituation = (function(){
   try{
-    var k = new URLSearchParams(window.location.search).get("situation") || "";
-    return SITUATIONS.some(function(s){ return s.key === k; }) ? k : "";
+    var params = new URLSearchParams(window.location.search);
+    var k = params.get("situation") || "";
+    if(SITUATIONS.some(function(s){ return s.key === k; })) return k;
+    /* 기존 장르 딥링크(?genre=)를 상황으로 변환해 링크가 깨지지 않게 한다 */
+    var genreMap = {"인물":"portrait","스트릿":"night","필름":"film","일상":"sunny"};
+    var g = genreMap[params.get("genre") || ""];
+    if(g){ activeGenre = "전체"; return g; }
+    return "";
   }catch(e){ return ""; }
 })();
 function situationByKey(k){
@@ -2859,7 +2862,6 @@ function renderGrid(){
   document.getElementById("searchRow").hidden = isSets;
   document.getElementById("situationRow").hidden = isSets;
   if(isSets) document.getElementById("situationInfo").hidden = true;
-  document.getElementById("sortRow").hidden = isSets;
   if(isSets) return;
   var list = visible();
   var pkgInc = cartPackageIncludes();
