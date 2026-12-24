@@ -550,7 +550,7 @@
   <div class="toolbar">
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="search" id="searchRow">
-      <input id="q" type="search" placeholder="프리셋 이름·상황 검색 (예: 실내, 야경, 흐린날)" aria-label="프리셋 이름·상황 검색" />
+      <input id="q" type="search" placeholder="프리셋 이름·상황 검색 (예: 실내, 야경, 주간 인물)" aria-label="프리셋 이름·상황 검색" />
     </div>
   </div>
 
@@ -2720,6 +2720,21 @@ function situationForQuery(q){
   }
   return null;
 }
+/* '주간 인물'처럼 띄어 쓴 단어는 모두 만족하는 상품만 보여준다 (교집합) */
+function queryHasSituation(q){
+  return String(q||"").trim().toLowerCase().split(/\s+/).filter(Boolean)
+    .some(function(t){ return !!situationForQuery(t); });
+}
+function productMatchesQuery(p, q){
+  var tokens = String(q||"").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(!tokens.length) return true;
+  var name = p.name.toLowerCase();
+  return tokens.every(function(t){
+    if(name.indexOf(t) >= 0) return true;
+    var s = situationForQuery(t);
+    return !!s && s.ids.indexOf(p.id) >= 0;
+  });
+}
 function renderSituationChips(){
   var box = document.getElementById("situationChips");
   if(!box) return;
@@ -2787,10 +2802,7 @@ function visible(){
       var sit = situationByKey(activeSituation);
       if(!sit || sit.ids.indexOf(p.id) < 0) return false;
     }
-    if(q && p.name.toLowerCase().indexOf(q)<0){
-      var qs = situationForQuery(q);
-      if(!qs || qs.ids.indexOf(p.id) < 0) return false;
-    }
+    if(q && !productMatchesQuery(p, q)) return false;
     return true;
   });
   if(sortByPopular){
@@ -3657,7 +3669,7 @@ document.addEventListener("error", function(e){
 }, true);
 document.getElementById("q").addEventListener("input", function(e){
   query = e.target.value;
-  if(situationForQuery(query)){
+  if(queryHasSituation(query)){
     activeSituation = "";
     activeGenre = "전체";
     if(activeCat !== "all" && activeCat !== "special" && activeCat !== "season"){
