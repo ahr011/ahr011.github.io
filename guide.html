@@ -1,0 +1,8 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SUN FILM 146종 프리셋 선택 도감</title></head><body style="margin:0;background:#111;color:#eee;font-family:sans-serif"><p style="padding:20px">도감을 여는 중입니다…</p><script>
+Promise.all([0,1,2,3,4,5,6,7].map(function(i){return fetch("guide-parts/"+i+".txt").then(function(r){return r.text()})})).then(function(parts){
+var bin=atob(parts.join("")),arr=new Uint8Array(bin.length);
+for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+var url=URL.createObjectURL(new Blob([arr],{type:"application/pdf"}));
+location.replace(url+(location.hash||""));
+});
+</script></body></html>
