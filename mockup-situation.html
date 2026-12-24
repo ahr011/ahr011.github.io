@@ -2524,7 +2524,7 @@ function setBannerHtml(p){
       comp+
       '<div class="setdeal-links">'+
         '<button type="button" class="setdeal-link" data-detail="'+p.id+'">구성 자세히 보기</button>'+
-        (p.blog ? '<a href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플 더 보기 ↗</a>' : "")+
+        (p.blog ? '<a href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플사진 더 보기 ↗</a>' : "")+
       '</div>'+
     '</div>'+
     '<div class="setdeal-side">'+
@@ -2739,9 +2739,11 @@ function stripToken(t){
   return t;
 }
 function queryTokens(q){
-  var tokens = String(q||"").trim().toLowerCase().split(/\s+/).filter(Boolean).map(stripToken);
-  var kept = tokens.filter(function(t){ return QUERY_STOPWORDS.indexOf(t) < 0; });
-  return kept.length ? kept : tokens;
+  var raw = String(q||"").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  var tokens = raw.filter(function(t){ return QUERY_STOPWORDS.indexOf(t) < 0; })
+                  .map(stripToken)
+                  .filter(function(t){ return QUERY_STOPWORDS.indexOf(t) < 0; });
+  return tokens.length ? tokens : raw.map(stripToken);
 }
 /* '주간 인물'처럼 띄어 쓴 단어는 모두 만족하는 상품만 보여준다 (교집합) */
 function queryHasSituation(q){
@@ -2983,7 +2985,8 @@ function openDetail(id){
         ')에 포함돼 있어요.</b> 따로 담으면 중복돼요.</p>' : "")+
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">'+
-      (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플 더 보기 ↗")+'</a>':"")+
+      (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플사진 더 보기 ↗")+'</a>':"")+
+    ((p.cat==="special"||p.cat==="season")?'<a class="bloglink" href="https://drive.google.com/file/d/199DZTIEv7QRnOVKFbSld7M2IwumPQfct/preview" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
     (p.cat==="bundle" ? "" :
       '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
         "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>');
@@ -3018,7 +3021,7 @@ function openSetDetail(p){
         names.map(function(name){ return '<li>'+esc(name)+'</li>'; }).join("")+
         '</ul></div>'
       : "")+
-    (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플 더 보기 ↗</a>':"")+
+    (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플사진 더 보기 ↗</a>':"")+
     '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
       "장바구니에 담기 · "+won(eff))+'</button>';
   openOverlay("detailOv");
