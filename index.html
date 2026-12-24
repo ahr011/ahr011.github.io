@@ -2810,10 +2810,10 @@ function openDetail(id){
   /* 가이드북 동봉 안내: 스페셜 전체 + 시즌 130종 전종(2026-12-24 완주) */
   var guideLine = p.cat==="special"
     ? '<p class="guide-note"><b>스페셜 프리셋 전용 가이드북 동봉</b> — '+
-      '01_공통_사용설명서 + 이 프리셋 레벨 1 간단 색감 가이드가 함께 발송됩니다.</p>'
+      '01_공통_사용설명서 + 간단 색감 가이드가 함께 발송됩니다.</p>'
     : p.cat==="season"
     ? '<p class="guide-note"><b>가이드북 동봉</b> — '+
-      '01_공통_사용설명서 + 이 프리셋 레벨 1 간단 색감 가이드가 함께 발송됩니다.</p>' : "";
+      '01_공통_사용설명서 + 간단 색감 가이드가 함께 발송됩니다.</p>' : "";
   var presetPkg = visibleBulkPackages().filter(function(b){
     return b.scope === "special+season";
   })[0];
