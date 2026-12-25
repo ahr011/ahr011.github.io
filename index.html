@@ -1891,6 +1891,12 @@ function initCodeBox(){
         return;
       }
       applyDecryptedCode(found);
+      gaEvent("coupon_apply", {
+        discount_percent: Math.max(0, Math.round(Number(displayCodePercent()) || 0)),
+        reveal_free: appliedCode.revealFree ? 1 : 0,
+        item_count: cartIds().length,
+        value: totals().total
+      });
       /* 직접 입력한 코드가 주소의 ?code=와 다르면 주소 쪽을 지워,
          새로고침 때 옛 코드로 되돌아가지 않게 한다. */
       try{
@@ -3369,6 +3375,13 @@ function gaEvent(name, params){
     }
   }catch(e){}
 }
+/* GA4 1단계(2026-12-25): 기존 이벤트와 병행 추가. 코드 문자열·개인정보는 보내지 않는다. */
+document.addEventListener("click", function(e){
+  var a = e.target && e.target.closest ? e.target.closest('a[href*="guide.html"]') : null;
+  if(!a) return;
+  var m = /#page=(\d+)/.exec(a.getAttribute("href") || "");
+  gaEvent("guide_open", {guide_page: m ? Number(m[1]) : 0});
+});
 
 function toggle(id){
   if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
@@ -3736,6 +3749,7 @@ document.getElementById("sortPopular").addEventListener("click", function(){
 });
 document.getElementById("openCart").addEventListener("click", function(){
   renderCart();
+  gaEvent("view_cart", {value: totals().total, items: gaItems(cartIds())});
   gaEvent("begin_checkout", {value: totals().total, items: gaItems(cartIds())});
   openOverlay("cartOv");
 });
@@ -4026,6 +4040,15 @@ function submitOrder(){
         free_order: freeOrder ? 1 : 0
       });
     }catch(e){}
+    if(!confirmed){
+      gaEvent("order_submit_error", {
+        attempts: submitAttempts,
+        relay_attempts: relayAttempts,
+        fallback_attempts: fallbackAttempts,
+        free_order: freeOrder ? 1 : 0,
+        value: t.total
+      });
+    }
     /* purchase는 접수 API 성공 응답(confirmed)일 때만, 주문번호당 1회만 발화한다. */
     if(confirmed){
       try{
