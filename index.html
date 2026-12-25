@@ -2993,7 +2993,7 @@ function openDetail(id){
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">'+
       (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플사진 더 보기 ↗")+'</a>':"")+
-    ((p.cat==="special"||p.cat==="season")?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+(p.cat==="special"?74+Math.floor((p.id-1)/2):8+Math.floor((p.id-11)/2))+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
+    ((p.cat==="special"||p.cat==="season"||p.cat==="bundle")?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+(p.cat==="special"?74+Math.floor((p.id-1)/2):p.cat==="bundle"?80+Math.floor((p.id-141)/2):8+Math.floor((p.id-11)/2))+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
     (p.cat==="bundle" ? "" :
       '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
         "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>');
