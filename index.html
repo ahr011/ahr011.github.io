@@ -2968,7 +2968,7 @@ function visible(){
       .sort(function(a,b){
         var g = popularGroup(a.p) - popularGroup(b.p);
         if(g !== 0) return g;
-        var d = ((Number(b.p.sales2526)||0) + (Number(b.p.recentQuantity)||0)*3) - ((Number(a.p.sales2526)||0) + (Number(a.p.recentQuantity)||0)*3);
+        var d = ((Number(b.p.recentQuantity)||0)*10 + (Number(b.p.sales2526)||0)) - ((Number(a.p.recentQuantity)||0)*10 + (Number(a.p.sales2526)||0));
         return d !== 0 ? d : a.i - b.i;
       })
       .map(function(x){ return x.p; });
