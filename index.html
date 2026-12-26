@@ -1077,7 +1077,6 @@ function urgencyLabel(endsAt){
   var part = h < 12 ? "오전" : h < 18 ? "오후" : "밤";
   if(dayDiff <= 0) return "오늘 " + part + " 종료!";
   if(dayDiff === 1) return "내일 " + part + " 종료!";
-  if(dayDiff === 2) return "모레 " + part + " 종료!";
   return "";
 }
 function fmtCountdown(ms){
