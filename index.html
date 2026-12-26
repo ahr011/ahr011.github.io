@@ -310,6 +310,7 @@
     padding:4px 8px;border-radius:999px;white-space:nowrap;max-width:100%;box-sizing:border-box}
   .badge.free{color:#b7e4b7}
   .badge.re{color:#ffd9a8}
+  .badge.new{background:#2563eb;color:#fff;border-color:#60a5fa;font-weight:800}
   .badge.alltime{background:#e9bc3f;color:#2a1c00}
   .badge.recent{background:#e04a12;color:#fff}
   .badge.sale{background:#b91c1c;color:#fff}
@@ -1225,6 +1226,12 @@ function badgesHtml(p){
     return sb;
   }
   var b = "";
+  /* 신제품 배지: 수동 추가 상품 중 배지 시작일(2026-12-26) 이후 생성,
+     생성 후 30일 이내만. 기존 상품 전체가 최근 생성이라 시작일 이전은 제외 */
+  if(p.manual && p.createdAt && p.createdAt >= 1798210800000 &&
+     Date.now() - p.createdAt < 30*24*60*60*1000 &&
+     p.cat!=="free" && p.cat!=="bundle")
+    b += '<span class="badge new">신제품</span>';
   if(isFreeProduct(p)) b += '<span class="badge free">무료</span>';
   if(p.alltimeRank && p.alltimeRank<=20) b += '<span class="badge alltime">역대판매 '+p.alltimeRank+'위</span>';
   
@@ -4928,6 +4935,11 @@ function syncCatalogFields(p, entry){
   if(entry.renewed !== undefined){
     var renewed = parseBooleanField(entry.renewed);
     if(renewed !== null) set("renewed", renewed);
+  }
+  var createdRaw = pickField(entry, ["createdAt","created_at"]);
+  if(createdRaw !== undefined){
+    var createdAt = Number(createdRaw);
+    if(isFinite(createdAt) && createdAt > 0) set("createdAt", createdAt);
   }
 
   var imgRaw = pickField(entry,
