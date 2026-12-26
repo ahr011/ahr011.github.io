@@ -3297,14 +3297,15 @@ function renderGrid(){
 
 /* ---------- 상세 ---------- */
 var currentDetailId = null;
-/* 선택 도감(guide.html, 146종)에 수록된 상품만 도감 페이지 링크를 연다.
-   2026-12-27: 신규 id=180은 가이드북만 공개(guideReady:true)되고 도감은 146종 그대로라
-   도감 범위 밖이므로 '프리셋 가이드에서 설명 더 보기' 링크를 숨긴다(기존 상품 계산식은 동일). */
+/* 선택 도감(guide.html, 147종 · 86쪽)에 수록된 상품만 도감 페이지 링크를 연다.
+   2026-12-27: 시즌 131번째(id=180)를 1-131(p.73)로 추가하며 시즌 카드가 66쪽(8~73)으로 늘어
+   스페셜 75~79 · 일괄 81~84 · 구매 안내 85쪽으로 한 쪽씩 밀렸다. 일괄 143~146의 기존 오차도 실제 쪽으로 맞췄다. */
 function guideCatalogPage(p){
   if(!p) return 0;
-  if(p.cat==="special" && p.id>=1 && p.id<=10) return 74+Math.floor((p.id-1)/2);
-  if(p.cat==="bundle" && p.id>=141 && p.id<=146) return 80+Math.floor((p.id-141)/2);
+  if(p.cat==="special" && p.id>=1 && p.id<=10) return 75+Math.floor((p.id-1)/2);
+  if(p.cat==="bundle" && p.id>=141 && p.id<=146) return ({141:81,142:81,143:83,144:83,145:84,146:84})[p.id]||0;
   if(p.cat==="season" && p.id>=11 && p.id<=140) return 8+Math.floor((p.id-11)/2);
+  if(p.cat==="season" && p.id===180) return 73;
   return 0;
 }
 function openDetail(id){
