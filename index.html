@@ -1162,7 +1162,7 @@ function badgesHtml(p){
   else if(eff)
     b += '<span class="badge sale'+dealTierClass(eff.rate)+'">'+(eff.timed ? "타임세일 " : "")+rateLabel(eff.rate)+'% 할인</span>';
   if(p.cat==="bundle") b += '<span class="badge free">일괄 구매 시 무료</span>';
-  if(p.cat==="special" || p.cat==="season") b += '<span class="badge">가이드북 동봉</span>';
+  if(p.cat==="special" || p.cat==="season" || p.cat==="canon" || p.cat==="nikon") b += '<span class="badge">가이드북 동봉</span>';
   if(p.renewed) b += '<span class="badge re">리뉴얼</span>';
   if(p.fix>0) b += '<span class="badge">fix '+p.fix+'종 무료</span>';
   return b;
@@ -2583,7 +2583,13 @@ function bulkBannerHtml(b){
           '146종 전 프리셋을 한 권으로 정리한 일괄 구매자 전용 p.564 마스터 가이드북이 함께 발송됩니다.</p>'
         : b.scope==="special"
         ? '<p class="setdeal-desc"><b>스페셜 프리셋 전용 가이드북 동봉</b> — '+
-          '심층 레퍼런스 매뉴얼(p.113, 스페셜 fix 27종 가이드 포함)이 함께 발송됩니다.</p>' : '')+
+          '심층 레퍼런스 매뉴얼(p.113, 스페셜 fix 27종 가이드 포함)이 함께 발송됩니다.</p>'
+        : b.scope==="canon"
+        ? '<p class="setdeal-desc"><b>캐논 픽쳐스타일 13종 통합 가이드(p.36) 동봉</b> — '+
+          '13종 전체를 한 권으로 정리한 통합 가이드가 함께 발송됩니다.</p>'
+        : b.scope==="nikon"
+        ? '<p class="setdeal-desc"><b>니콘 픽쳐컨트롤 11종 통합 가이드(p.31) 동봉</b> — '+
+          '11종 전체를 한 권으로 정리한 통합 가이드가 함께 발송됩니다.</p>' : '')+
       countdownHtml("할인 패키지", b.endsAt)+
     '</div>'+
     '<div class="setdeal-side">'+
@@ -2993,7 +2999,13 @@ function openDetail(id){
       '01_공통_사용설명서 + 간단 색감 가이드가 함께 발송됩니다.</p>'
     : p.cat==="season"
     ? '<p class="guide-note"><b>가이드북 동봉</b> — '+
-      '01_공통_사용설명서 + 간단 색감 가이드가 함께 발송됩니다.</p>' : "";
+      '01_공통_사용설명서 + 간단 색감 가이드가 함께 발송됩니다.</p>'
+    : p.cat==="canon"
+    ? '<p class="guide-note"><b>가이드북 동봉</b> — '+
+      '캐논 픽쳐스타일 적용법 + 이 픽쳐스타일 레퍼런스 가이드가 함께 발송됩니다.</p>'
+    : p.cat==="nikon"
+    ? '<p class="guide-note"><b>가이드북 동봉</b> — '+
+      '니콘 픽쳐컨트롤 적용법 + 이 픽쳐컨트롤 레퍼런스 가이드가 함께 발송됩니다.</p>' : "";
   var presetPkg = visibleBulkPackages().filter(function(b){
     return b.scope === "special+season";
   })[0];
