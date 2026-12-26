@@ -1243,7 +1243,7 @@ function badgesHtml(p){
   else if(eff)
     b += '<span class="badge sale'+dealTierClass(eff.rate)+'">'+(eff.timed ? "타임세일 " : "")+rateLabel(eff.rate)+'% 할인</span>';
   if(p.cat==="bundle") b += '<span class="badge free">일괄 구매 시 무료</span>';
-  if(p.cat==="special" || p.cat==="season" || p.cat==="canon" || p.cat==="nikon") b += '<span class="badge">가이드북 동봉</span>';
+  if(p.guideReady!==false && (p.cat==="special" || p.cat==="season" || p.cat==="canon" || p.cat==="nikon")) b += '<span class="badge">가이드북 동봉</span>';
   if(p.renewed) b += '<span class="badge re">리뉴얼</span>';
   if(p.fix>0) b += '<span class="badge">fix '+p.fix+'종 무료</span>';
   return b;
@@ -3301,7 +3301,7 @@ function openDetail(id){
   var eff = effDiscount(p);
   var fixLine = p.fix>0 ? '<p class="desc">파생 버전 fix '+p.fix+'종 무료 포함.</p>' : "";
   /* 가이드북 동봉 안내: 스페셜 전체 + 시즌 130종 전종(2026-12-24 완주) */
-  var guideLine = p.cat==="special"
+  var guideLine = p.guideReady===false ? "" : p.cat==="special"
     ? '<p class="guide-note"><b>스페셜 프리셋 전용 가이드북 동봉</b> — '+
       '01_공통_사용설명서 + 간단 색감 가이드가 함께 발송됩니다.</p>'
     : p.cat==="season"
@@ -3342,7 +3342,7 @@ function openDetail(id){
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">'+
       (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플사진 더 보기 ↗")+'</a>':"")+
-    ((p.cat==="special"||p.cat==="season"||p.cat==="bundle")?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+(p.cat==="special"?74+Math.floor((p.id-1)/2):p.cat==="bundle"?80+Math.floor((p.id-141)/2):8+Math.floor((p.id-11)/2))+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
+    ((p.guideReady!==false&&(p.cat==="special"||p.cat==="season"||p.cat==="bundle"))?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+(p.cat==="special"?74+Math.floor((p.id-1)/2):p.cat==="bundle"?80+Math.floor((p.id-141)/2):8+Math.floor((p.id-11)/2))+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
     (p.cat==="bundle" ? "" :
       '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
         "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>');
@@ -4866,7 +4866,7 @@ function setSyncedField(p, key, value){
 var CATALOG_FIELDS = ["name","title","productName","category","cat","price",
   "blogUrl","blog_url","blog","sampleUrl","sample_url","description","desc",
   "active","enabled","isActive","manual","isManual","fileCount","file_count",
-  "img","thumbUrl","thumbnailUrl","imageUrl","thumb_url","renewed",
+  "img","thumbUrl","thumbnailUrl","imageUrl","thumb_url","renewed","guideReady",
   "originalPrice","setDiscountPercent","components","componentNames","genres"];
 function isCatalogEntry(entry){ return fieldPresent(entry, CATALOG_FIELDS); }
 /* 실려 온 필드만 덮어쓴다. blogUrl:""처럼 빈 값으로 실린 샘플 링크와
@@ -4940,6 +4940,11 @@ function syncCatalogFields(p, entry){
   if(createdRaw !== undefined){
     var createdAt = Number(createdRaw);
     if(isFinite(createdAt) && createdAt > 0) set("createdAt", createdAt);
+  }
+
+  if(entry.guideReady !== undefined){
+    var guideReady = parseBooleanField(entry.guideReady);
+    if(guideReady !== null) set("guideReady", guideReady);
   }
 
   var imgRaw = pickField(entry,
