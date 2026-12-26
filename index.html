@@ -3186,6 +3186,22 @@ function visible(){
         return d !== 0 ? d : a.i - b.i;
       })
       .map(function(x){ return x.p; });
+  } else {
+    /* 기본 순서: 수동 추가 신규 상품은 같은 카테고리 맨 앞에,
+       최신 추가 순으로 둔다(내장 목록에 없어 뒤에 붙는 문제 방지). */
+    out = out.map(function(p,i){ return {p:p, i:i}; })
+      .sort(function(a,b){
+        if(a.p.cat === b.p.cat){
+          var am = a.p.manual ? 1 : 0, bm = b.p.manual ? 1 : 0;
+          if(am !== bm) return bm - am;
+          if(am && bm){
+            var d = (b.p.createdAt || 0) - (a.p.createdAt || 0);
+            if(d !== 0) return d;
+          }
+        }
+        return a.i - b.i;
+      })
+      .map(function(x){ return x.p; });
   }
   /* 인물 장르 정렬: 인물스냅 시리즈 먼저, 그다음 fix 있는 인물 프리셋,
      나머지 인물 상품 순 (상담 추천 순서와 동일). 각 그룹 안에서는
