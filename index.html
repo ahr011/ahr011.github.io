@@ -1826,7 +1826,8 @@ function expireAppliedCode(){
   if(!appliedCode) return;
   clearAppliedCode();
   renderCodeBox();
-  renderAll();
+  refreshRankBadges();
+renderAll();
   refreshDetailIfOpen();
   toast("할인코드 만료 · 해제됨");
   /* 바통 터치: 코드 종료 직후 열리는 타임세일이 페이지 로딩 뒤에
