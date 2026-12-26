@@ -2968,7 +2968,8 @@ function visible(){
       .sort(function(a,b){
         var g = popularGroup(a.p) - popularGroup(b.p);
         if(g !== 0) return g;
-        var d = ((Number(b.p.recentQuantity)||0)*10 + (Number(b.p.sales2526)||0)) - ((Number(a.p.recentQuantity)||0)*10 + (Number(a.p.sales2526)||0));
+        function recentScore(p){ var r = RECENT_BEST20[p.id] || RECENT_CANON_NIKON[p.id] || 99; return (Number(p.recentQuantity)||0)*10 + (100-r); }
+        var d = recentScore(b.p) - recentScore(a.p);
         return d !== 0 ? d : a.i - b.i;
       })
       .map(function(x){ return x.p; });
