@@ -7,11 +7,16 @@ if(o)window['ga-disable-G-JBBKGK8WDY']=true;})();
 </script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-JBBKGK8WDY"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-JBBKGK8WDY');</script></head><body style="margin:0;background:#111;color:#eee;font-family:sans-serif"><p style="padding:20px">도감을 여는 중입니다…</p><script>
+gtag('js',new Date());gtag('config','G-JBBKGK8WDY',{send_page_view:false});</script></head><body style="margin:0;background:#111;color:#eee;font-family:sans-serif"><p style="padding:20px">도감을 여는 중입니다…</p><script>
 Promise.all([0,1,2,3,4,5,6,7].map(function(i){return fetch("guide-parts/"+i+".txt").then(function(r){return r.text()})})).then(function(parts){
 var bin=atob(parts.join("")),arr=new Uint8Array(bin.length);
 for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
 var url=URL.createObjectURL(new Blob([arr],{type:"application/pdf"}));
-location.replace(url+(location.hash||""));
+var done=false;
+function go(){if(done)return;done=true;location.replace(url+(location.hash||""));}
+var fallback=setTimeout(go,450);
+try{
+gtag('event','page_view',{send_to:'G-JBBKGK8WDY',page_location:location.href,page_title:document.title,event_callback:function(){clearTimeout(fallback);go();},event_timeout:400});
+}catch(e){clearTimeout(fallback);go();}
 });
 </script></body></html>
