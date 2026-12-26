@@ -2875,7 +2875,7 @@ function visible(){
       .sort(function(a,b){
         var g = popularGroup(a.p) - popularGroup(b.p);
         if(g !== 0) return g;
-        var d = (Number(b.p.sales2526)||0) - (Number(a.p.sales2526)||0);
+        var d = ((Number(b.p.sales2526)||0) + (Number(b.p.recentQuantity)||0)*3) - ((Number(a.p.sales2526)||0) + (Number(a.p.recentQuantity)||0)*3);
         return d !== 0 ? d : a.i - b.i;
       })
       .map(function(x){ return x.p; });
@@ -5171,6 +5171,11 @@ function loadShopData(){
     shopDataLoaded = true;
     applyDiscountNotice(data);
     applyDeliveryNotice(data);
+    if(Array.isArray(data.salesStats)){
+      var recentById = {};
+      data.salesStats.forEach(function(st){ recentById[st.productId] = Number(st.recentQuantity)||0; });
+      PRODUCTS.forEach(function(p){ p.recentQuantity = recentById[p.id] || 0; });
+    }
     var changed = applyShopData(data);
     return syncCodesFromShopData(data).then(function(codeChanged){
       if(codesReadyResolve) codesReadyResolve();
