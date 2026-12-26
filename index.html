@@ -3154,7 +3154,7 @@ function visible(){
       .sort(function(a,b){
         var g = popularGroup(a.p) - popularGroup(b.p);
         if(g !== 0) return g;
-        function recentScore(p){ var r = p.recentRank || 99; return (Number(p.recentQuantity)||0)*10 + (100-r); }
+        function recentScore(p){ var r = p.recentRank || 999; var a = p.alltimeRank || 999; return (1000-r)*1000 + (1000-a); }
         var d = recentScore(b.p) - recentScore(a.p);
         return d !== 0 ? d : a.i - b.i;
       })
