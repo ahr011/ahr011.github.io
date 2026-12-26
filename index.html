@@ -1188,8 +1188,16 @@ function computeRanks(list, key){
 function refreshRankBadges(){
   var preset = PRODUCTS.filter(function(p){ return p.cat==="special"||p.cat==="season"; });
   var device = PRODUCTS.filter(function(p){ return p.cat==="canon"||p.cat==="nikon"; });
-  var ra = computeRanks(preset,"sales2526"), rr = computeRanks(preset,"recentQuantity");
-  var da = computeRanks(device,"sales2526"), dr = computeRanks(device,"recentQuantity");
+  var ra = computeRanks(preset,"sales2526"), da = computeRanks(device,"sales2526");
+  function uniqueRecent(list){
+    var sorted = list.filter(function(p){ return (Number(p.recentQuantity)||0)>0; }).sort(function(a,b){
+      return ((Number(b.recentQuantity)||0)-(Number(a.recentQuantity)||0)) ||
+        String(b.lastSoldAt||"").localeCompare(String(a.lastSoldAt||"")) ||
+        ((Number(b.sales2526)||0)-(Number(a.sales2526)||0));
+    });
+    var r={}; sorted.forEach(function(p,i){ r[p.id]=i+1; }); return r;
+  }
+  var rr = uniqueRecent(preset), dr = uniqueRecent(device);
   PRODUCTS.forEach(function(p){
     p.alltimeRank = ra[p.id] || da[p.id] || 0;
     p.recentRank = rr[p.id] || dr[p.id] || 0;
@@ -1209,7 +1217,7 @@ function badgesHtml(p){
   if(isFreeProduct(p)) b += '<span class="badge free">무료</span>';
   if(p.alltimeRank && p.alltimeRank<=20) b += '<span class="badge alltime">역대판매 '+p.alltimeRank+'위</span>';
   
-  if(p.recentRank && p.recentRank<=20) b += '<span class="badge recent">최근 인기 '+p.recentRank+'위</span>';
+  if(p.recentRank && p.recentRank<=10) b += '<span class="badge recent">최근 인기 '+p.recentRank+'위</span>';
   
   var eff = effDiscount(p);
   if(eff && eff.source === "code")
@@ -5639,9 +5647,9 @@ function loadShopData(){
     applyDiscountNotice(data);
     applyDeliveryNotice(data);
     if(Array.isArray(data.salesStats)){
-      var recentById = {};
-      data.salesStats.forEach(function(st){ recentById[st.productId] = Number(st.recentQuantity)||0; });
-      PRODUCTS.forEach(function(p){ p.recentQuantity = recentById[p.id] || 0; });
+      var recentById = {}, lastSoldById = {};
+      data.salesStats.forEach(function(st){ recentById[st.productId] = Number(st.recentQuantity)||0; lastSoldById[st.productId] = st.lastSoldAt || ''; });
+      PRODUCTS.forEach(function(p){ p.recentQuantity = recentById[p.id] || 0; p.lastSoldAt = lastSoldById[p.id] || ''; });
       refreshRankBadges();
     }
     var changed = applyShopData(data);
