@@ -3297,6 +3297,16 @@ function renderGrid(){
 
 /* ---------- 상세 ---------- */
 var currentDetailId = null;
+/* 선택 도감(guide.html, 146종)에 수록된 상품만 도감 페이지 링크를 연다.
+   2026-12-27: 신규 id=180은 가이드북만 공개(guideReady:true)되고 도감은 146종 그대로라
+   도감 범위 밖이므로 '프리셋 가이드에서 설명 더 보기' 링크를 숨긴다(기존 상품 계산식은 동일). */
+function guideCatalogPage(p){
+  if(!p) return 0;
+  if(p.cat==="special" && p.id>=1 && p.id<=10) return 74+Math.floor((p.id-1)/2);
+  if(p.cat==="bundle" && p.id>=141 && p.id<=146) return 80+Math.floor((p.id-141)/2);
+  if(p.cat==="season" && p.id>=11 && p.id<=140) return 8+Math.floor((p.id-11)/2);
+  return 0;
+}
 function openDetail(id){
   var p = byId[id]; if(!p || !isActiveProduct(p)) return;
   if(isFreeProduct(p) && !isFreeRevealedProduct(p)) return;
@@ -3358,7 +3368,7 @@ function openDetail(id){
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">'+
       (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플사진 더 보기 ↗")+'</a>':"")+
-    ((p.guideReady!==false&&(p.cat==="special"||p.cat==="season"||p.cat==="bundle"))?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+(p.cat==="special"?74+Math.floor((p.id-1)/2):p.cat==="bundle"?80+Math.floor((p.id-141)/2):8+Math.floor((p.id-11)/2))+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
+    ((p.guideReady!==false&&guideCatalogPage(p))?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+guideCatalogPage(p)+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
     (p.cat==="bundle" ? "" :
       '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
         "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>');
