@@ -1,4 +1,13 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SUN FILM 146종 프리셋 선택 도감</title></head><body style="margin:0;background:#111;color:#eee;font-family:sans-serif"><p style="padding:20px">도감을 여는 중입니다…</p><script>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SUN FILM 146종 프리셋 선택 도감</title><script>
+(function(){var o=false;try{var p=new URLSearchParams(location.search);
+if(p.get('owner')==='1'||p.get('muse')==='1')o=true;
+if(!o&&localStorage.getItem('sunfilm_owner')==='1')o=true;
+if(!o&&(navigator.webdriver===true||/HeadlessChrome|Headless|Playwright|Puppeteer/i.test(navigator.userAgent||'')))o=true;}catch(e){}
+if(o)window['ga-disable-G-JBBKGK8WDY']=true;})();
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JBBKGK8WDY"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
+gtag('js',new Date());gtag('config','G-JBBKGK8WDY');</script></head><body style="margin:0;background:#111;color:#eee;font-family:sans-serif"><p style="padding:20px">도감을 여는 중입니다…</p><script>
 Promise.all([0,1,2,3,4,5,6,7].map(function(i){return fetch("guide-parts/"+i+".txt").then(function(r){return r.text()})})).then(function(parts){
 var bin=atob(parts.join("")),arr=new Uint8Array(bin.length);
 for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);

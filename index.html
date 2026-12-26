@@ -615,7 +615,7 @@
 
   <div class="footer-contact">
     <span>궁금한 점은 오픈톡 문의</span>
-    <a class="kakao-btn" href="https://open.kakao.com/o/szand1Eh" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 3.1 2 5.8 5 7.3-.2.8-.8 2.7-.9 3.1 0 .2.1.3.3.2.4-.1 3.1-1.9 3.6-2.2.6.1 1.3.2 2 .2 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg>문의하기</a>
+    <a class="kakao-btn" href="https://ahr011.github.io/ask/?from=store" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 3.1 2 5.8 5 7.3-.2.8-.8 2.7-.9 3.1 0 .2.1.3.3.2.4-.1 3.1-1.9 3.6-2.2.6.1 1.3.2 2 .2 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg>문의하기</a>
   </div>
 
 </div>
@@ -668,7 +668,7 @@
 
     <div class="delivery-note">
       <p id="deliveryNoticeText">* 입금 확인 후 5분 내 즉시 발송됩니다.<br>* 메일 주소 및 입금자명 오타 확인 부탁드립니다.<br>* 실제 입금자명과 주문 시 입금자명이 같아야 자동 발송됩니다.<br>* 입금 후 1시간 이상 미 수신 시에는 문의 남겨주세요.</p>
-      <a class="kakao-btn" href="https://open.kakao.com/o/szand1Eh" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 3.1 2 5.8 5 7.3-.2.8-.8 2.7-.9 3.1 0 .2.1.3.3.2.4-.1 3.1-1.9 3.6-2.2.6.1 1.3.2 2 .2 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg>문의하기</a>
+      <a class="kakao-btn" href="https://ahr011.github.io/ask/?from=store" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 3.1 2 5.8 5 7.3-.2.8-.8 2.7-.9 3.1 0 .2.1.3.3.2.4-.1 3.1-1.9 3.6-2.2.6.1 1.3.2 2 .2 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg>문의하기</a>
     </div>
 
     <div class="success" id="orderSuccess" role="status"></div>
@@ -2260,7 +2260,11 @@ function isGroupCovered(p, cov){
 
 /* ---------- N+M 무료슬롯 할인 ----------
    shop-data slotDiscount {enabled,buy,free,target,startsAt,endsAt}.
-   대상 카테고리별 유료 단품 floor(개수/buy)*free개까지 무료.
+   서버 1.5.0 정합(2026-12-26): 기간(startsAt·endsAt)이 모두 있고
+   그 안에 있을 때만 활성. 무료 개수는 대상 카테고리 전체 개수
+   기준 floor(전체/(buy+free))*free, 최저가 상품부터 무료 적용
+   (고른 무료 상품이 있으면 동가에서 우선). 팝업·배너의 "고를 수
+   있는 개수"는 유료 개수 기준 floor(유료/buy)*free로 안내한다.
    할인코드와 겹치면 실질 할인율이 큰 쪽만: 코드율이 슬롯율 이상이면
    슬롯 무효, 슬롯율이 크면 대상 카테고리에 코드 미적용.
    일괄구매·세트가 담긴 카테고리는 슬롯 무효. */
@@ -2269,16 +2273,19 @@ var slotFreeIds = [];
 var slotPickCat = null, slotPickSel = {};
 function slotActive(){
   if(!slotCfg || !slotCfg.enabled) return false;
+  if(!(slotCfg.buy > 0 && slotCfg.free > 0)) return false;
+  if(!slotCfg.startsAt || !slotCfg.endsAt) return false;
+  if(slotCfg.endsAt <= slotCfg.startsAt) return false;
   var now = Date.now();
-  if(slotCfg.startsAt && now < slotCfg.startsAt) return false;
-  if(slotCfg.endsAt && now >= slotCfg.endsAt) return false;
-  return slotCfg.buy > 0 && slotCfg.free > 0;
+  return now >= slotCfg.startsAt && now < slotCfg.endsAt;
 }
 function slotCats(){
   if(!slotCfg) return [];
-  if(slotCfg.target === "season") return ["season"];
-  if(slotCfg.target === "special") return ["special"];
-  return ["season","special"];
+  var t = slotCfg.target;
+  if(Array.isArray(t)) return t.slice();
+  if(t === "all") return ["special","season","canon","nikon"];
+  if(t === "both") return ["season","special"];
+  return [t];
 }
 function slotRate(){ return slotCfg ? slotCfg.free/(slotCfg.buy+slotCfg.free)*100 : 0; }
 function slotCodeWins(){ return effectiveCodePercent() >= slotRate() && effectiveCodePercent() > 0; }
@@ -2289,10 +2296,16 @@ function slotCatEnabled(cat){
   if(cartIds().some(function(id){ var p=byId[id]; return p && isSetProduct(p); })) return false;
   return true;
 }
-function slotPaidCount(cat){
-  return cartIds().filter(function(id){ var p=byId[id];
-    return p && p.cat===cat && !isSetProduct(p) && slotFreeIds.indexOf(id)<0; }).length;
+function slotCatItems(cat){
+  return cartIds().map(function(id){ return byId[id]; }).filter(function(p){
+    return p && p.cat===cat && !isSetProduct(p) && !isFreeProduct(p) && p.price > 0;
+  });
 }
+function slotPaidCount(cat){
+  return slotCatItems(cat).filter(function(p){
+    return slotFreeIds.indexOf(p.id)<0; }).length;
+}
+/* 고를 수 있는 무료 개수(안내·팝업 기준) */
 function slotAllowed(cat){
   if(!slotCatEnabled(cat)) return 0;
   return Math.floor(slotPaidCount(cat)/slotCfg.buy)*slotCfg.free;
@@ -2300,20 +2313,34 @@ function slotAllowed(cat){
 function slotChosen(cat){
   return slotFreeIds.filter(function(id){ var p=byId[id]; return p && p.cat===cat && cart[id]; });
 }
+/* 실제 무료 적용(서버 정합): 전체 개수 기준, 최저가 우선 */
 function slotAppliedIds(){
   var out=[];
   slotCats().forEach(function(cat){
-    slotChosen(cat).slice(0, slotAllowed(cat)).forEach(function(id){ out.push(id); });
+    if(!slotCatEnabled(cat)) return;
+    var items = slotCatItems(cat);
+    var n = Math.floor(items.length/(slotCfg.buy+slotCfg.free))*slotCfg.free;
+    if(n <= 0) return;
+    items.sort(function(a,b){
+      var ca = slotFreeIds.indexOf(a.id)>=0 ? 0 : 1;
+      var cb = slotFreeIds.indexOf(b.id)>=0 ? 0 : 1;
+      return (a.price-b.price) || (ca-cb) || (a.id-b.id);
+    });
+    items.slice(0,n).forEach(function(p){ out.push(p.id); });
   });
   return out;
 }
-function slotLabel(cat){ return cat==="season" ? "시즌" : "스페셜"; }
+function slotLabel(cat){
+  return {season:"시즌",special:"스페셜",canon:"캐논",nikon:"니콘"}[cat] || cat;
+}
 function pruneSlotFree(){
   slotFreeIds = slotFreeIds.filter(function(id){ return cart[id] && byId[id]; });
 }
 
 function totals(){
   var cov = groupCoverage();
+  var slotAppliedSet = {};
+  slotAppliedIds().forEach(function(id){ slotAppliedSet[id]=true; });
   var sub=0, presetSub=0, setSub=0, specialSub=0, canonSub=0, nikonSub=0;
   var dItem=0, itemN=0, dCode=0, codeN=0, codeItemN=0;
   var ind={special:0,season:0,canon:0,nikon:0,set:0,preset:0};
@@ -2332,7 +2359,7 @@ function totals(){
     if(p.cat==="canon") canonSub+=p.price;
     if(p.cat==="nikon") nikonSub+=p.price;
     if(SET_IDS.indexOf(p.id)>=0) setSub+=p.price;
-    var sale=(slotFreeIds.indexOf(p.id)>=0 && slotCatEnabled(p.cat)) ? null : saleState(p);
+    var sale=(slotAppliedSet[p.id] && slotCatEnabled(p.cat)) ? null : saleState(p);
     if(sale){
       if(ind[p.cat]!==undefined) ind[p.cat]+=sale.off;
       if(SET_IDS.indexOf(p.id)>=0) ind.set+=sale.off;
@@ -2340,7 +2367,7 @@ function totals(){
     /* 개별 상품은 개별 할인·코드 중 더 큰 쪽만. 세트·일괄구매 묶음으로
        담긴 상품은 아래에서 묶음 할인·코드 할인·개별 할인 합계 중
        가장 큰 하나만 적용한다. */
-    if(slotFreeIds.indexOf(p.id) >= 0 && slotCatEnabled(p.cat)){
+    if(slotAppliedSet[p.id] && slotCatEnabled(p.cat)){
       /* 무료 슬롯 상품: 개별·코드 할인 없이 아래 dSlot로 0원 처리 */
     } else if(isGroupCovered(p, cov)){
       if(sale){ dItem+=sale.off; itemN++; }
@@ -4043,7 +4070,6 @@ document.getElementById("openCart").addEventListener("click", function(){
   renderCart();
   var gaTotal = totals().total;
   gaEvent("view_cart", {value: gaTotal, items: gaItems(cartIds(), gaTotal)});
-  gaEvent("begin_checkout", {value: gaTotal, items: gaItems(cartIds(), gaTotal)});
   openOverlay("cartOv");
 });
 /* 장바구니 비우기: 실수 방지용 확인 창을 거친 뒤 한 번에 비운다.
@@ -4147,11 +4173,12 @@ document.getElementById("noticeConfirm").addEventListener("click", function(){
    필드만 뒤에 덧붙인다. 값이 없으면 "(없음)"으로 보내 집계에서
    직접 유입과 구분되게 한다. */
 var attribution = (function(){
-  var out = {utm_source:"", utm_medium:"", referrer:""};
+  var out = {utm_source:"", utm_medium:"", utm_content:"", referrer:""};
   try{
     var q = new URLSearchParams(window.location.search);
     out.utm_source = String(q.get("utm_source") || "").trim().slice(0, 200);
     out.utm_medium = String(q.get("utm_medium") || "").trim().slice(0, 200);
+    out.utm_content = String(q.get("utm_content") || "").trim().slice(0, 200);
   }catch(e){}
   try{ out.referrer = String(document.referrer || "").trim().slice(0, 500); }
   catch(e){}
@@ -4159,6 +4186,10 @@ var attribution = (function(){
 })();
 function submitOrder(){
   if(orderSending) return; /* 접수 중 중복 제출 방지 */
+  /* GA4 2단계(2026-12-26): begin_checkout은 장바구니 열기가 아니라
+     실제 주문 제출 시작 시점에 발화해 view_cart와 분리한다. */
+  gaEvent("begin_checkout", {value: totals().total,
+    items: gaItems(cartIds(), totals().total)});
   var btn = document.getElementById("buyNow");
   var err = document.getElementById("err");
   var t = totals();
@@ -4211,6 +4242,7 @@ function submitOrder(){
   payload["주문 식별번호"] = orderRef;
   payload["utm_source"] = attribution.utm_source || "(없음)";
   payload["utm_medium"] = attribution.utm_medium || "(없음)";
+  payload["utm_content"] = attribution.utm_content || "(없음)";
   payload["referrer"] = attribution.referrer || "(없음)";
   /* B안 릴레이 직접 접수(2026-12-21 피클 구현): 릴레이 먼저 시도하고
      실패·타임아웃이면 FormSubmit 예비 경로로 전환한다. 양쪽 모두 같은
@@ -4230,7 +4262,7 @@ function submitOrder(){
     slot_free_ids: t.slotIds || [],
     slot_discount: slotCfg ? {enabled:!!slotCfg.enabled, buy:slotCfg.buy, free:slotCfg.free, target:slotCfg.target} : null,
     memo: freeOrder ? "" : document.getElementById("memo").value.trim(),
-    utm: {source: attribution.utm_source || "", medium: attribution.utm_medium || ""}
+    utm: {source: attribution.utm_source || "", medium: attribution.utm_medium || "", content: attribution.utm_content || ""}
   };
   function sendRelayOnce(){
     submitAttempts++; relayAttempts++;
@@ -5244,10 +5276,20 @@ function syncBulkPackages(data){
 function syncSlotDiscount(data){
   var raw = data && (data.slotDiscount || (data.settings && data.settings.slotDiscount));
   if(!raw || typeof raw !== "object") return false;
+  var alias = {season:"season",special:"special",canon:"canon",nikon:"nikon",
+    all:"all",both:"both","시즌":"season","스페셜":"special",
+    "캐논":"canon","니콘":"nikon","전체":"all"};
+  var rawTargets = Array.isArray(raw.target) ? raw.target : [raw.target];
+  var targets = [];
+  rawTargets.forEach(function(t){
+    var v = alias[String(t||"").trim().toLowerCase()] || alias[String(t||"").trim()];
+    if(v && targets.indexOf(v)<0) targets.push(v);
+  });
+  if(!targets.length) targets = ["both"];
   var next = {enabled: raw.enabled === true,
     buy: Math.max(0, Math.floor(Number(raw.buy)||0)),
     free: Math.max(0, Math.floor(Number(raw.free)||0)),
-    target: ["season","special","both"].indexOf(raw.target)>=0 ? raw.target : "both",
+    target: targets.length===1 ? targets[0] : targets,
     startsAt: raw.startsAt ? parseCodeTime(raw.startsAt, false) : null,
     endsAt: raw.endsAt ? parseCodeTime(raw.endsAt, true) : null};
   if(JSON.stringify(next) === JSON.stringify(slotCfg)) return false;
