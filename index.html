@@ -531,6 +531,24 @@
     .situation-chips button{padding:6px 10px;min-height:34px;font-size:13px}
     .situation-label{font-size:12.5px}
   }
+
+  /* N+M 무료슬롯 */
+  .slot-banner{background:#1d1503;border:1px solid #ffb02e;border-radius:12px;padding:12px 14px;color:#ffd27a;font-weight:700;text-align:center;margin:10px 0}
+  .slot-row{border:2px dashed #ffb02e !important;background:#241a05 !important;cursor:pointer;animation:slotPulse 1.6s ease-in-out infinite}
+  @keyframes slotPulse{50%{box-shadow:0 0 16px 2px rgba(255,176,46,.55)}}
+  @media (prefers-reduced-motion:reduce){.slot-row{animation:none}}
+  .slot-free-badge{background:#ffb02e;color:#1a1200;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700}
+  .saved-row{color:#ffd27a;font-weight:700}
+  .cart-code{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .cart-code .code-row{display:flex;gap:8px}.cart-code input{flex:1;min-height:44px}
+  .slot-pop{text-align:center;padding:28px 18px}
+  .slot-pop .big{font-size:28px;font-weight:800;color:#ffd27a;animation:slotPop .5s ease}
+  @keyframes slotPop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+  .slot-pick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:55vh;overflow:auto}
+  .slot-pick{border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:var(--panel);color:var(--text);text-align:left}
+  .slot-pick img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
+  .slot-pick.sel{border-color:#ffb02e;box-shadow:0 0 0 2px #ffb02e}
+  .slot-pick .nm{font-size:12px;display:block;margin-top:4px}
 </style>
 </head>
 <body>
@@ -634,7 +652,7 @@
     </div>
     <div class="cart-remove-row"><p class="cart-remove-hint">하나씩 빼려면 항목 옆 빼기 버튼</p><button class="cart-clear-all" id="clearCartSheet" type="button">전부 비우기</button></div>
     <div class="items" id="cartItems"></div>
-    <div class="hint" id="cartHint"></div>
+    <div id="cartSlot"></div><div class="hint" id="cartHint"></div><div id="cartCodeBox"></div>
     <div class="totals" id="cartTotals"></div>
     <div class="upsell" id="cartUpsell" hidden></div>
 
@@ -660,6 +678,20 @@
   </div>
 </div>
 
+<div class="overlay" id="slotPopOv" role="dialog" aria-modal="true" aria-label="무료 슬롯 확정">
+  <div class="sheet slot-pop"><div class="big" id="slotPopText">무료 슬롯 확정!</div>
+  <p class="desc">원하는 프리셋을 골라 무료로 채워주세요.</p>
+  <button class="order" type="button" id="slotPopGo">무료 프리셋 고르기</button>
+  <button class="confirm-cancel" type="button" id="slotPopLater" style="margin-top:8px">나중에 고르기</button></div>
+</div>
+<div class="overlay" id="slotPickOv" role="dialog" aria-modal="true" aria-label="무료 프리셋 고르기">
+  <div class="sheet"><button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="slotPickTitle">무료 프리셋 고르기</h2>
+  <p class="desc" id="slotPickDesc"></p>
+  <div class="slot-pick-grid" id="slotPickGrid"></div>
+  <button class="order" type="button" id="slotPickDone" style="margin-top:14px">무료로 담기</button>
+  <button class="confirm-cancel" type="button" id="slotPickLater" style="margin-top:8px">나중에 고르기</button></div>
+</div>
 <div class="overlay" id="clearOv" role="dialog" aria-modal="true" aria-label="장바구니 비우기">
   <div class="sheet">
     <button class="x" data-close aria-label="닫기">✕</button>
@@ -2225,6 +2257,61 @@ function isGroupCovered(p, cov){
   if(cov.setAll && !cov.bundleAll && SET_IDS.indexOf(p.id) >= 0) return true;
   return false;
 }
+
+/* ---------- N+M 무료슬롯 할인 ----------
+   shop-data slotDiscount {enabled,buy,free,target,startsAt,endsAt}.
+   대상 카테고리별 유료 단품 floor(개수/buy)*free개까지 무료.
+   할인코드와 겹치면 실질 할인율이 큰 쪽만: 코드율이 슬롯율 이상이면
+   슬롯 무효, 슬롯율이 크면 대상 카테고리에 코드 미적용.
+   일괄구매·세트가 담긴 카테고리는 슬롯 무효. */
+var slotCfg = null;
+var slotFreeIds = [];
+var slotPickCat = null, slotPickSel = {};
+function slotActive(){
+  if(!slotCfg || !slotCfg.enabled) return false;
+  var now = Date.now();
+  if(slotCfg.startsAt && now < slotCfg.startsAt) return false;
+  if(slotCfg.endsAt && now >= slotCfg.endsAt) return false;
+  return slotCfg.buy > 0 && slotCfg.free > 0;
+}
+function slotCats(){
+  if(!slotCfg) return [];
+  if(slotCfg.target === "season") return ["season"];
+  if(slotCfg.target === "special") return ["special"];
+  return ["season","special"];
+}
+function slotRate(){ return slotCfg ? slotCfg.free/(slotCfg.buy+slotCfg.free)*100 : 0; }
+function slotCodeWins(){ return effectiveCodePercent() >= slotRate() && effectiveCodePercent() > 0; }
+function slotCatEnabled(cat){
+  if(!slotActive() || slotCats().indexOf(cat) < 0 || slotCodeWins()) return false;
+  var cov = groupCoverage();
+  if(cov.selected.some(function(b){ return b.cats.indexOf(cat) >= 0; })) return false;
+  if(cartIds().some(function(id){ var p=byId[id]; return p && isSetProduct(p); })) return false;
+  return true;
+}
+function slotPaidCount(cat){
+  return cartIds().filter(function(id){ var p=byId[id];
+    return p && p.cat===cat && !isSetProduct(p) && slotFreeIds.indexOf(id)<0; }).length;
+}
+function slotAllowed(cat){
+  if(!slotCatEnabled(cat)) return 0;
+  return Math.floor(slotPaidCount(cat)/slotCfg.buy)*slotCfg.free;
+}
+function slotChosen(cat){
+  return slotFreeIds.filter(function(id){ var p=byId[id]; return p && p.cat===cat && cart[id]; });
+}
+function slotAppliedIds(){
+  var out=[];
+  slotCats().forEach(function(cat){
+    slotChosen(cat).slice(0, slotAllowed(cat)).forEach(function(id){ out.push(id); });
+  });
+  return out;
+}
+function slotLabel(cat){ return cat==="season" ? "시즌" : "스페셜"; }
+function pruneSlotFree(){
+  slotFreeIds = slotFreeIds.filter(function(id){ return cart[id] && byId[id]; });
+}
+
 function totals(){
   var cov = groupCoverage();
   var sub=0, presetSub=0, setSub=0, specialSub=0, canonSub=0, nikonSub=0;
@@ -2245,7 +2332,7 @@ function totals(){
     if(p.cat==="canon") canonSub+=p.price;
     if(p.cat==="nikon") nikonSub+=p.price;
     if(SET_IDS.indexOf(p.id)>=0) setSub+=p.price;
-    var sale=saleState(p);
+    var sale=(slotFreeIds.indexOf(p.id)>=0 && slotCatEnabled(p.cat)) ? null : saleState(p);
     if(sale){
       if(ind[p.cat]!==undefined) ind[p.cat]+=sale.off;
       if(SET_IDS.indexOf(p.id)>=0) ind.set+=sale.off;
@@ -2253,7 +2340,11 @@ function totals(){
     /* 개별 상품은 개별 할인·코드 중 더 큰 쪽만. 세트·일괄구매 묶음으로
        담긴 상품은 아래에서 묶음 할인·코드 할인·개별 할인 합계 중
        가장 큰 하나만 적용한다. */
-    if(isGroupCovered(p, cov)){
+    if(slotFreeIds.indexOf(p.id) >= 0 && slotCatEnabled(p.cat)){
+      /* 무료 슬롯 상품: 개별·코드 할인 없이 아래 dSlot로 0원 처리 */
+    } else if(isGroupCovered(p, cov)){
+      if(sale){ dItem+=sale.off; itemN++; }
+    } else if(slotCatEnabled(p.cat)){
       if(sale){ dItem+=sale.off; itemN++; }
     } else {
       var code=codeDiscount(p);
@@ -2386,9 +2477,11 @@ function totals(){
       if(net > 0){ overlapIds.push(id); dOverlap += net; }
     });
   }
-  var disc = dItem+dCode+dBulk+dSet+dNewSets+dOverlap;
+  var slotIds = slotAppliedIds();
+  var dSlot = slotIds.reduce(function(sum,id){ return sum + (byId[id] ? byId[id].price : 0); }, 0);
+  var disc = dItem+dCode+dBulk+dSet+dNewSets+dOverlap+dSlot;
   if(sub - disc < 0){ dOverlap -= (disc - sub); disc = sub; }
-  return {sub:sub, disc:disc, total:sub-disc, dOverlap:dOverlap,
+  return {sub:sub, disc:disc, total:sub-disc, dSlot:dSlot, slotIds:slotIds, dOverlap:dOverlap,
           overlapIds:overlapIds, bundleAll:bundleAll,
           setAll:setAll, setN:setN, specialAll:specialAll,
           dItem:dItem, itemN:itemN, dCode:dCode, codeN:codeN,
@@ -3310,9 +3403,11 @@ function renderCart(){
     .filter(function(p){ return p && !covered[p.id]; })
     .sort(function(a,b){ return PRODUCTS.indexOf(a)-PRODUCTS.indexOf(b); })
     .forEach(function(p){
+      var isSlotFree = t.slotIds && t.slotIds.indexOf(p.id) >= 0;
       rowsHtml.push('<div class="item"><span class="nm">'+esc(p.name)+
+        (isSlotFree?' <span class="slot-free-badge">무료 슬롯</span>':"")+
         (p.fix>0?' <span style="color:var(--amber2)">+ fix '+p.fix+'종</span>':"")+'</span>'+
-        '<span class="pr">'+itemPriceHtml(p, false, t.codeAlloc)+'</span>'+
+        '<span class="pr">'+(isSlotFree ? '<s>'+won(p.price)+'</s> 0원' : itemPriceHtml(p, false, t.codeAlloc))+'</span>'+
         '<button type="button" data-remove="'+p.id+'" aria-label="'+esc(p.name)+' 빼기">빼기</button></div>');
       if(isSetProduct(p)){
         var names = setComponentNames(p);
@@ -3327,6 +3422,8 @@ function renderCart(){
   document.getElementById("cartItems").innerHTML = rowsHtml.length ? rowsHtml.join("")
     : '<div class="item"><span class="nm" style="color:var(--dim)">담긴 프리셋 없음</span></div>';
   document.getElementById("cartHint").innerHTML = hintText();
+  renderSlotCart(t);
+  renderCartCodeBox();
   var rows = '<div class="r"><span>상품 합계 ('+t.n+'종)</span><span>'+won(t.sub)+'</span></div>';
   if(t.dItem)   rows += '<div class="r disc"><span>개별 할인 ('+t.itemN+'종)</span><span>−'+won(t.dItem)+'</span></div>';
   var codeRowLabel = appliedCode ? '할인코드 '+esc(appliedCode.code)+' ('+rateLabel(displayCodePercent())+'%'+
@@ -3351,10 +3448,13 @@ function renderCart(){
   t.bulkDiscs.filter(function(i){
     return i.scope !== "special+season";
   }).forEach(bulkDiscRow);
+  if(t.dSlot) rows += '<div class="r disc"><span>무료 슬롯 할인 ('+t.slotIds.length+'종 무료)</span><span>−'+won(t.dSlot)+'</span></div>';
   if(t.dOverlap) rows += '<div class="r disc"><span>중복 구성 추가 할인! ('+t.overlapIds.length+'종 패키지에 포함)</span><span>−'+won(t.dOverlap)+'</span></div>';
   if(t.bundleAll) rows += '<div class="r disc"><span>'+esc(bundleOnlyText())+'</span><span>무료 포함</span></div>';
   rows += '<div class="r grand"><span>'+(isFreeOrder(t) ? "합계" : "입금 금액")+
     '</span><span>'+won(t.total)+'</span></div>';
+  if(t.disc > 0 && t.total > 0)
+    rows += '<div class="r saved-row"><span>정가 '+won(t.sub)+' → '+won(t.total)+'</span><span>'+won(t.disc)+' 아꼈어요</span></div>';
   document.getElementById("cartTotals").innerHTML = rows;
   var upsellEl = document.getElementById("cartUpsell");
   var upsell = upsellHtml(t);
@@ -3372,6 +3472,125 @@ function renderCart(){
     ? "<b>무료로 받기</b> 클릭 시 주문 바로 접수. 무료배포 프리셋은 매일 낮 12시 · 밤 9시 하루 두 번 일괄 발송됩니다. (신청 후 최대 12시간 내 메일로 도착해요.)"
     : "<b>구매하기</b> 클릭 시 주문 바로 접수. 접수 후 표시되는 계좌로 입금, 입금 확인 후 입력 이메일로 프리셋 파일 발송.";
 }
+
+
+function renderSlotCart(t){
+  var box = document.getElementById("cartSlot");
+  if(!box) return;
+  pruneSlotFree();
+  if(!slotActive() || slotCodeWins()){ box.innerHTML=""; return; }
+  var html = "";
+  slotCats().forEach(function(cat){
+    if(!slotCatEnabled(cat)) return;
+    var paid = slotPaidCount(cat), allowed = slotAllowed(cat);
+    var chosen = slotChosen(cat).length, empty = Math.max(0, allowed - chosen);
+    if(paid === 0 && empty === 0) return;
+    var nextIn = slotCfg.buy - (paid % slotCfg.buy);
+    if(empty > 0){
+      html += '<div class="slot-banner">'+slotLabel(cat)+' 무료 슬롯 '+empty+'개 확정! 눌러서 채워주세요</div>';
+      for(var i=0;i<empty;i++)
+        html += '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0"><span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' 프리셋 고르기</span><span class="pr">0원</span></div>';
+    } else if(paid > 0){
+      html += '<div class="slot-banner">'+slotLabel(cat)+' '+slotCfg.buy+'+'+slotCfg.free+' 진행 중 — '+nextIn+'개 더 담으면 무료 슬롯 '+slotCfg.free+'개 확정!</div>';
+    }
+  });
+  box.innerHTML = html;
+}
+function renderCartCodeBox(){
+  var box = document.getElementById("cartCodeBox");
+  if(!box) return;
+  if(appliedCode){
+    box.innerHTML = '<div class="cart-code">할인코드 <b>'+esc(appliedCode.code)+'</b> 적용됨 ('+rateLabel(displayCodePercent())+'% 할인)</div>';
+  } else {
+    box.innerHTML = '<div class="cart-code"><form id="cartCodeForm" novalidate>'+
+      '<label class="code-label" for="cartCodeInput">할인코드가 있으신가요?</label>'+
+      '<div class="code-row"><input id="cartCodeInput" type="text" placeholder="할인코드 입력" autocomplete="off" autocapitalize="characters" spellcheck="false" />'+
+      '<button type="submit" class="code-apply">적용</button></div>'+
+      '<p class="code-msg" id="cartCodeMsg" role="status" aria-live="polite"></p></form></div>';
+  }
+}
+function openSlotPicker(cat){
+  slotPickCat = cat; slotPickSel = {};
+  var empty = Math.max(0, slotAllowed(cat) - slotChosen(cat).length);
+  document.getElementById("slotPickTitle").textContent = slotLabel(cat)+" 무료 프리셋 고르기";
+  document.getElementById("slotPickDesc").textContent = "무료 슬롯 "+empty+"개를 채울 "+slotLabel(cat)+" 프리셋을 골라주세요. (0원)";
+  var grid = document.getElementById("slotPickGrid");
+  grid.innerHTML = PRODUCTS.filter(function(p){
+    return p.cat===cat && isActiveProduct(p) && !cart[p.id] && !isFreeProduct(p);
+  }).map(function(p){
+    return '<button type="button" class="slot-pick" data-slot-item="'+p.id+'">'+
+      (p.img ? '<img src="'+esc(p.img)+'" alt="" loading="lazy">' : '')+
+      '<span class="nm">'+esc(p.name)+'</span><span class="nm"><s>'+won(p.price)+'</s> 0원</span></button>';
+  }).join("");
+  openOverlay("slotPickOv");
+}
+function maybeSlotPopup(prevCounts){
+  if(!slotActive()) return;
+  var hit = null;
+  slotCats().forEach(function(cat){
+    if(!slotCatEnabled(cat)) return;
+    var prev = prevCounts[cat] || 0, now = slotPaidCount(cat);
+    if(Math.floor(now/slotCfg.buy) > Math.floor(prev/slotCfg.buy) &&
+       slotAllowed(cat) > slotChosen(cat).length) hit = cat;
+  });
+  if(!hit) return;
+  openOverlay("cartOv");
+  var empty = slotAllowed(hit) - slotChosen(hit).length;
+  document.getElementById("slotPopText").textContent = "무료 슬롯 "+empty+"개 확정!";
+  openOverlay("slotPopOv");
+  var cat = hit;
+  document.getElementById("slotPopGo").onclick = function(){
+    closeOverlay("slotPopOv"); openSlotPicker(cat);
+  };
+  document.getElementById("slotPopLater").onclick = function(){ closeOverlay("slotPopOv"); };
+  setTimeout(function(){
+    var ov = document.getElementById("slotPopOv");
+    if(ov && ov.classList.contains("open")){ closeOverlay("slotPopOv"); openSlotPicker(cat); }
+  }, 2200);
+}
+document.addEventListener("click", function(e){
+  var row = e.target.closest("[data-slot-pick]");
+  if(row){ openSlotPicker(row.getAttribute("data-slot-pick")); return; }
+  var item = e.target.closest("[data-slot-item]");
+  if(item){
+    var id = Number(item.getAttribute("data-slot-item"));
+    var empty = Math.max(0, slotAllowed(slotPickCat) - slotChosen(slotPickCat).length);
+    if(slotPickSel[id]){ delete slotPickSel[id]; item.classList.remove("sel"); }
+    else if(Object.keys(slotPickSel).length < empty){ slotPickSel[id]=true; item.classList.add("sel"); }
+    else toast("무료 슬롯은 "+empty+"개까지 고를 수 있어요");
+    return;
+  }
+  if(e.target.closest("#slotPickLater")){ closeOverlay("slotPickOv"); return; }
+  if(e.target.closest("#slotPickDone")){
+    var ids = Object.keys(slotPickSel).map(Number);
+    if(!ids.length){ toast("무료로 받을 프리셋을 골라주세요"); return; }
+    ids.forEach(function(id){ cart[id]=true; if(slotFreeIds.indexOf(id)<0) slotFreeIds.push(id); });
+    closeOverlay("slotPickOv");
+    renderAll();
+    toast("무료 슬롯 "+ids.length+"개 채웠어요 · 0원");
+    return;
+  }
+});
+document.addEventListener("submit", function(e){
+  if(e.target.id !== "cartCodeForm") return;
+  e.preventDefault();
+  if(codeApplying) return;
+  var input = document.getElementById("cartCodeInput");
+  var raw = input ? input.value.trim() : "";
+  var msg = document.getElementById("cartCodeMsg");
+  if(!raw){ if(msg){ msg.textContent="할인코드 입력 필요"; msg.className="code-msg show error"; } return; }
+  codeApplying = true;
+  codesReady.then(function(){ return decryptValidCode(raw); }).then(function(found){
+    codeApplying = false;
+    if(!found){ if(msg){ msg.textContent="사용할 수 없는 코드"; msg.className="code-msg show error"; } return; }
+    applyDecryptedCode(found);
+    gaEvent("coupon_apply", {discount_percent: Math.max(0, Math.round(Number(displayCodePercent())||0)),
+      reveal_free: appliedCode.revealFree ? 1 : 0, item_count: cartIds().length, value: totals().total});
+    renderCodeBox(); renderAll(); refreshDetailIfOpen();
+    toast("할인코드 적용 · "+rateLabel(found.percent)+"% 할인");
+  }).catch(function(){ codeApplying=false;
+    if(msg){ msg.textContent="사용할 수 없는 코드"; msg.className="code-msg show error"; } });
+});
 
 function renderAll(){
   if((orderSending || orderDone) && orderSnapshot) cart = Object.assign({}, orderSnapshot);
@@ -3456,7 +3675,10 @@ function toggle(id){
   var product = byId[id];
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
      (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
-  if(cart[id]){ delete cart[id]; clearPreferredBulkForIds([id]); }
+  var prevSlotCounts = {};
+  if(typeof slotCats === "function") slotCats().forEach(function(c){ prevSlotCounts[c]=slotPaidCount(c); });
+  if(cart[id]){ delete cart[id]; clearPreferredBulkForIds([id]);
+    slotFreeIds = slotFreeIds.filter(function(x){ return x!==id; }); }
   else{
     cart[id]=true;
     gaEvent("add_to_cart", {
@@ -3482,6 +3704,7 @@ function toggle(id){
       msg += " · 할인코드 "+progress.count+"/"+progress.need+"개 · 할인 미적용";
   }
   toast(msg);
+  if(cart[id]) maybeSlotPopup(prevSlotCounts);
   if(document.getElementById("detailOv").classList.contains("open")) openDetail(id);
 }
 
@@ -3593,6 +3816,7 @@ function orderText(){
   t.bulkDiscs.filter(function(i){
     return i.scope !== "special+season";
   }).forEach(bulkDiscLine);
+  if(t.dSlot) out.push("무료 슬롯 할인 ("+t.slotIds.length+"종 무료): −"+won(t.dSlot));
   if(t.dOverlap) out.push("중복 구성 추가 할인 ("+t.overlapIds.length+"종 패키지에 포함): −"+won(t.dOverlap));
   out.push("입금 금액: "+won(t.total));
   if(!freeOrder) out.push("입금 계좌: "+BANK);
@@ -4002,6 +4226,8 @@ function submitOrder(){
     items: cartIds().map(function(id){ return {id:id, quantity:1}; }),
     amount: t.total,
     discount_code: appliedCode ? appliedCode.code : null,
+    slot_free_ids: t.slotIds || [],
+    slot_discount: slotCfg ? {enabled:!!slotCfg.enabled, buy:slotCfg.buy, free:slotCfg.free, target:slotCfg.target} : null,
     memo: freeOrder ? "" : document.getElementById("memo").value.trim(),
     utm: {source: attribution.utm_source || "", medium: attribution.utm_medium || ""}
   };
@@ -5014,11 +5240,25 @@ function syncBulkPackages(data){
   });
   return true;
 }
+function syncSlotDiscount(data){
+  var raw = data && (data.slotDiscount || (data.settings && data.settings.slotDiscount));
+  if(!raw || typeof raw !== "object") return false;
+  var next = {enabled: raw.enabled === true,
+    buy: Math.max(0, Math.floor(Number(raw.buy)||0)),
+    free: Math.max(0, Math.floor(Number(raw.free)||0)),
+    target: ["season","special","both"].indexOf(raw.target)>=0 ? raw.target : "both",
+    startsAt: raw.startsAt ? parseCodeTime(raw.startsAt, false) : null,
+    endsAt: raw.endsAt ? parseCodeTime(raw.endsAt, true) : null};
+  if(JSON.stringify(next) === JSON.stringify(slotCfg)) return false;
+  slotCfg = next;
+  return true;
+}
 function applyShopData(data){
   if(Array.isArray(data)) return applyList(data);
   if(!data || typeof data !== "object") return false;
   var changed = false;
   if(syncBulkPackages(data)) changed = true;
+  if(syncSlotDiscount(data)) changed = true;
   var list = data.products || data.items || data.data;
 
   /* 새 상품을 먼저 만들어야 공통 타임세일도 새 상품에 적용된다.
