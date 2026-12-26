@@ -893,7 +893,9 @@ function setDiscountRate(){
 /* 할인 패키지(세트) 일시 중지 (사용자 2026-12-21): 일괄 구매 상품만
    남기고 입문 패키지·니콘 세트 등 세트 패키지는 공개 페이지에서
    숨긴다. 데이터는 지우지 않았으므로 false로 되돌리면 그대로 다시
-   열린다. 장바구니 패키지 추천도 함께 숨는다. */
+   열린다. 장바구니 패키지 추천도 함께 숨는다.
+   shop-data.json 최상위 `setPackagesPaused`(boolean)가 있으면 그 값을 따르고
+   (할인 패널·shop-data가 단일 기준), 없을 때만 여기 기본값 true를 쓴다. */
 var SET_PACKAGES_PAUSED = true;
 function setAvailable(){
   if(SET_PACKAGES_PAUSED) return false;
@@ -5447,10 +5449,19 @@ function syncSlotDiscount(data){
   slotCfg = next;
   return true;
 }
+function syncPauseFlags(data){
+  /* shop-data.json의 setPackagesPaused가 명시(boolean)되면 SET_PACKAGES_PAUSED를
+     그 값으로 맞춘다. 없으면 페이지 기본값(true) 유지. */
+  if(typeof data.setPackagesPaused !== "boolean") return false;
+  if(SET_PACKAGES_PAUSED === data.setPackagesPaused) return false;
+  SET_PACKAGES_PAUSED = data.setPackagesPaused;
+  return true;
+}
 function applyShopData(data){
   if(Array.isArray(data)) return applyList(data);
   if(!data || typeof data !== "object") return false;
   var changed = false;
+  if(syncPauseFlags(data)) changed = true;
   if(syncBulkPackages(data)) changed = true;
   if(syncSlotDiscount(data)) changed = true;
   var list = data.products || data.items || data.data;
