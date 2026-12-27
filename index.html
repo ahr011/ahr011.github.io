@@ -3403,7 +3403,7 @@ function initSampleSlide(p){
   var img=document.getElementById("sampleSlideImg"); if(!img) return;
   var imgs=p.img?[img.src]:[]; var i=0;
   function show(dir){
-    if(imgs[i] && dir){
+    if(imgs[i] && dir && window.innerWidth<640){
       img.style.transform="translateX("+(dir>0?36:-36)+"px)"; 
       setTimeout(function(){ img.src=imgs[i];
         img.style.transition="none"; img.style.transform="translateX("+(dir>0?-36:36)+"px)";
