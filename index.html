@@ -3013,6 +3013,9 @@ function renderTabs(){
     var label = c.label;
     if(c.key==="special" || c.key==="season" || c.key==="canon" || c.key==="nikon")
       label += " "+countCat(c.key)+"종";
+    if(typeof slotActive === "function" && slotActive() && slotCfg &&
+       (slotCfg.targets.indexOf("all") >= 0 || slotCfg.targets.indexOf(c.key) >= 0))
+      label += " · "+slotCfg.buy+"+"+slotCfg.free+" 이벤트 진행중";
     return '<button type="button" role="tab" aria-selected="'+(activeCat===c.key)+'" data-cat="'+c.key+'" class="'+cls.trim()+'">'+esc(label)+count+'</button>';
   }).join("");
 }
