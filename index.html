@@ -2201,6 +2201,9 @@ function initOwnedBox(){
       ownedIds = next;
       ownedLookupName = name;
       ownedLookupEmail = email;
+      /* 확인된 이름·메일을 주문 폼에 자동 입력해 다시 쓰지 않게 한다. */
+      document.getElementById("depositor").value = name;
+      document.getElementById("buyerEmail").value = email;
       var removed = 0;
       cartIds().forEach(function(id){
         var p = byId[id];
