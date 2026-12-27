@@ -5379,8 +5379,7 @@ function applyDiscountNotice(data){
   var title = src.discountNoticeTitle;
   if(typeof title === "string" && title.trim()){
     title = title.trim();
-    var prefix = "블로그 할인 공지 보기";
-    var text = title.indexOf(prefix) === 0 ? title : prefix + " · " + title;
+    var text = title.replace(/^블로그 할인 공지 보기\s*·\s*/,"");
     if(!/↗\s*$/.test(text)) text += " ↗";
     el.textContent = text;
   }
