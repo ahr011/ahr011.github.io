@@ -594,7 +594,7 @@
   <section class="codebox" id="ownedBox" aria-label="기존 구매자 확인" style="margin-top:10px">
     <button type="button" id="ownedToggle" style="background:none;border:0;color:var(--amber2);font-weight:800;font-size:15px;cursor:pointer;padding:2px 0">이미 구매하신 프리셋이 있나요? 구매 내역 확인 ›</button>
     <div id="ownedForm" hidden>
-      <p style="color:#cbb;font-size:13px;line-height:1.5;margin:8px 0">주문할 때 쓴 이름과 메일을 입력하면, 이미 산 프리셋을 표시하고 일괄 패키지에서 그만큼 빼드려요.</p>
+      <p style="color:#cbb;font-size:13px;line-height:1.5;margin:8px 0">주문 시의 이름과 이메일 주소를 작성해주세요</p>
       <div class="code-row" style="flex-wrap:wrap;gap:8px">
         <input id="ownedName" type="text" placeholder="이름" style="flex:1;min-width:110px">
         <input id="ownedEmail" type="email" placeholder="받을 메일 주소" style="flex:2;min-width:170px">
@@ -5934,6 +5934,7 @@ loadShopData();
   function mark(){
     ownedIds.forEach(function(id){
       document.querySelectorAll('[data-add="'+id+'"]').forEach(function(btn){
+        btn.disabled=true; btn.textContent="구매함"; btn.style.opacity=".55"; btn.style.cursor="default";
         var card=btn.closest("article,li,.card")||btn.parentElement.parentElement;
         if(card && !card.querySelector(".owned-badge")){
           var b=document.createElement("span"); b.className="owned-badge";
@@ -5946,7 +5947,7 @@ loadShopData();
     document.querySelectorAll("body *").forEach(function(el){
       if(el.children.length===0 && el.textContent.indexOf("750,000")>=0 && !el.dataset.ownedDone){
         el.dataset.ownedDone="1";
-        el.innerHTML='<s>'+el.textContent+'</s> <b style="color:var(--amber2)">670,000원</b><br><small>이미 구매한 8종 80,000원 제외</small>';
+        el.innerHTML='<s>'+el.textContent+'</s> <b style="color:var(--amber2)">670,000원</b><br><small>이미 구매한 8종 제외 · 할인 비율 적용</small>';
       }
     });
   }
