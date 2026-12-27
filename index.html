@@ -3733,10 +3733,9 @@ function renderSlotCart(t){
     var label = slotLabel(cat)+" "+slotCfg.buy+"+"+slotCfg.free;
     if(info.applied){
       html += '<div class="slot-banner">'+label+' 적용 중 — 무료 '+info.free_slots+
-        '종 0원 · '+need+'개 더 담으면 무료 슬롯 '+slotCfg.free+'개 추가 확정!</div>'+
+        '종 0원 적용 중!</div>'+
         '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
-        '<span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' 프리셋 '+need+
-        '개 더 담기</span><span class="pr">담기</span></div>';
+        '<span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' 프리셋 더 담기</span><span class="pr">담기</span></div>';
     } else {
       html += '<div class="slot-banner">'+label+' 진행 중 — '+need+
         '개 더 담으면 무료 슬롯 '+slotCfg.free+'개 확정!</div>'+
@@ -3796,7 +3795,7 @@ function maybeSlotPopup(prevFree){
   if(descEl) descEl.textContent = "무료로 받을 프리셋 "+added+"종을 골라 담으세요.";
   var goBtn = document.getElementById("slotPopGo");
   var need = slotNeed(hit);
-  if(goBtn) goBtn.textContent = need > 0 ? ("프리셋 "+need+"개 더 담기") : "프리셋 더 담기";
+  if(goBtn) goBtn.textContent = "무료 프리셋 고르기";
   openOverlay("slotPopOv");
   var cat = hit;
   document.getElementById("slotPopGo").onclick = function(){
