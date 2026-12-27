@@ -3791,7 +3791,7 @@ function openSlotPicker(cat){
   openOverlay("slotPickOv");
 }
 function maybeSlotPopup(prevFree){
-  if(!slotActive()) return;
+  if(!slotActive() || appliedCode) return;
   var ev = slotEval();
   var hit = null, added = 0;
   Object.keys(ev.categories).forEach(function(cat){
