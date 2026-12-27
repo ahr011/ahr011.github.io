@@ -3408,6 +3408,14 @@ function initSampleSlide(p){
   var prev=document.getElementById("samplePrev"), next=document.getElementById("sampleNext");
   if(prev) prev.onclick=function(){ if(imgs.length){ i=(i-1+imgs.length)%imgs.length; show(); } };
   if(next) next.onclick=function(){ if(imgs.length){ i=(i+1)%imgs.length; show(); } };
+  var tx=null;
+  img.addEventListener("touchstart",function(e){ tx=e.touches[0].clientX; },{passive:true});
+  img.addEventListener("touchend",function(e){
+    if(tx===null||!imgs.length) return;
+    var dx=e.changedTouches[0].clientX-tx; tx=null;
+    if(Math.abs(dx)<40) return;
+    i=dx<0?(i+1)%imgs.length:(i-1+imgs.length)%imgs.length; show();
+  },{passive:true});
   show();
   fetch("assets/samples/special-1.json").then(function(r){return r.json();}).then(function(list){
     if(Array.isArray(list)&&list.length){ imgs=imgs.concat(list); show(); }
