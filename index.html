@@ -3731,6 +3731,7 @@ function renderSlotCart(t){
     if(!info || info.total <= 0) return;
     if(info.reason === "bulk_package_conflict" || info.reason === "set_conflict" ||
        info.reason === "code_wins" || info.reason === "time_sale_wins") return;
+    if(appliedCode) return; /* 코드 적용 중에는 슬롯 표시를 숨겨 중복 오해를 막는다 */
     var need = slotNeed(cat);
     if(need <= 0) return;
     var label = slotLabel(cat)+" "+slotCfg.buy+"+"+slotCfg.free;
