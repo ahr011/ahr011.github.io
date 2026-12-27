@@ -534,9 +534,10 @@
   }
 
   /* N+M 무료슬롯 */
-  .slot-banner{background:#1d1503;border:1px solid #ffb02e;border-radius:12px;padding:12px 14px;color:#ffd27a;font-weight:700;text-align:center;margin:10px 0}
-  .slot-row{border:2px dashed #ffb02e !important;background:#241a05 !important;cursor:pointer;animation:slotPulse 1.6s ease-in-out infinite}
+  .slot-banner{background:#1d1503;border:1px solid #ffb02e;border-radius:12px;padding:14px 18px;line-height:1.55;color:#ffd27a;font-weight:700;text-align:center;margin:10px 0}
+  .slot-row{border:2px dashed #ffb02e !important;background:linear-gradient(120deg,#241a05,#3a2a08,#241a05);background-size:200% 100% !important;cursor:pointer;padding:16px 18px !important;margin:8px 0;animation:slotPulse 1.6s ease-in-out infinite,slotShine 2.4s linear infinite}
   @keyframes slotPulse{50%{box-shadow:0 0 16px 2px rgba(255,176,46,.55)}}
+  @keyframes slotShine{0%{background-position:0% 0}100%{background-position:200% 0}}
   @media (prefers-reduced-motion:reduce){.slot-row{animation:none}}
   .slot-free-badge{background:#ffb02e;color:#1a1200;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700}
   .saved-row{color:#ffd27a;font-weight:700}
@@ -3781,16 +3782,18 @@ function maybeSlotPopup(prevFree){
   if(!slotActive()) return;
   var ev = slotEval();
   var hit = null, added = 0;
-  ev.appliedCats.forEach(function(cat){
-    var before = (prevFree && prevFree[cat]) || 0;
-    var nowFree = ev.categories[cat].free_slots;
-    if(nowFree > before){ hit = cat; added = nowFree - before; }
+  Object.keys(ev.categories).forEach(function(cat){
+    var info = ev.categories[cat];
+    if(info.reason === "bulk_package_conflict" || info.reason === "set_conflict") return;
+    var earned = Math.floor(info.total / slotCfg.buy) * slotCfg.free;
+    var before = Math.floor(Math.max(0, info.total - 1) / slotCfg.buy) * slotCfg.free;
+    if(earned > before){ hit = cat; added = earned - before; }
   });
   if(!hit) return;
   openOverlay("cartOv");
   document.getElementById("slotPopText").textContent = "무료 슬롯 "+added+"개 확정!";
   var descEl = document.getElementById("slotPopDesc");
-  if(descEl) descEl.textContent = "가장 저렴한 프리셋 "+added+"종이 0원 적용됐어요.";
+  if(descEl) descEl.textContent = "무료로 받을 프리셋 "+added+"종을 골라 담으세요.";
   var goBtn = document.getElementById("slotPopGo");
   var need = slotNeed(hit);
   if(goBtn) goBtn.textContent = need > 0 ? ("프리셋 "+need+"개 더 담기") : "프리셋 더 담기";
