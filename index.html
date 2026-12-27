@@ -739,6 +739,12 @@
   <button class="confirm-cancel" type="button" id="slotPickList" style="margin-top:8px;width:100%">목록에서 고르기</button>
   <button class="confirm-cancel" type="button" id="slotPickLater" style="margin-top:8px">닫기</button></div>
 </div>
+<div class="overlay" id="slotEmptyOv" role="dialog" aria-modal="true" aria-label="무료 슬롯이 비어 있습니다">
+  <div class="sheet slot-pop"><div class="big" id="slotEmptyText">무료 슬롯이 비어 있어요!</div>
+  <p class="desc" id="slotEmptyDesc"></p>
+  <button class="order" type="button" id="slotEmptyFill">무료 슬롯 채우기</button>
+  <button class="confirm-cancel" type="button" id="slotEmptyProceed" style="margin-top:8px">그냥 구매하기</button></div>
+</div>
 <div class="overlay" id="clearOv" role="dialog" aria-modal="true" aria-label="장바구니 비우기">
   <div class="sheet">
     <button class="x" data-close aria-label="닫기">✕</button>
@@ -4986,12 +4992,50 @@ function showBrandNotice(){
 function closeBrandNotice(){
   closeOverlay("noticeOv");
 }
+/* 빈 무료 슬롯 확인: 사는 개수 기준으로 확정된 슬롯 중 아직 안 채운
+   개수가 있으면 주문 전에 한 번만 알린다. 코드 적용·일괄/세트 충돌로
+   슬롯이 무효인 카테고리는 세지 않는다. */
+function emptySlotList(){
+  var out = [];
+  slotCats().forEach(function(cat){
+    if(!slotActive(cat) || slotListBlocked(cat)) return;
+    var empty = slotEmptyCount(cat);
+    if(empty > 0) out.push({cat:cat, empty:empty});
+  });
+  return out;
+}
+function proceedToOrder(){
+  if(cartBrandCount("canon") > 0 || cartBrandCount("nikon") > 0){ showBrandNotice(); return; }
+  submitOrder();
+}
+function checkEmptySlots(){
+  var list = emptySlotList();
+  if(!list.length) return false;
+  var total = list.reduce(function(sum, x){ return sum + x.empty; }, 0);
+  document.getElementById("slotEmptyText").textContent =
+    "무료 슬롯 "+total+"개가 비어 있어요!";
+  document.getElementById("slotEmptyDesc").textContent =
+    list.map(function(x){ return slotLabel(x.cat)+" 무료 슬롯 "+x.empty+"개"; }).join(" · ")+
+    "를 채우지 않고 구매하시겠어요? 채우면 무료로 받을 수 있어요.";
+  openOverlay("slotEmptyOv");
+  document.getElementById("slotEmptyFill").onclick = function(){
+    closeOverlay("slotEmptyOv");
+    openSlotPicker(list[0].cat);
+  };
+  document.getElementById("slotEmptyProceed").onclick = function(){
+    closeOverlay("slotEmptyOv");
+    if(orderSending || orderDone) return;
+    if(!orderPreChecks()) return;
+    proceedToOrder();
+  };
+  return true;
+}
 document.getElementById("buyNow").addEventListener("click", function(){
   if(orderSending) return;
   if(orderDone){ resetOrder(); return; } /* 접수 완료 버튼을 누르면 구매하기 창이 닫힌다 */
   if(!orderPreChecks()) return;
-  if(cartBrandCount("canon") > 0 || cartBrandCount("nikon") > 0){ showBrandNotice(); return; }
-  submitOrder();
+  if(checkEmptySlots()) return;
+  proceedToOrder();
 });
 document.getElementById("noticeCancel").addEventListener("click", closeBrandNotice);
 document.getElementById("noticeConfirm").addEventListener("click", function(){
