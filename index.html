@@ -3790,6 +3790,15 @@ function openSlotPicker(cat){
   }).join("");
   openOverlay("slotPickOv");
 }
+function showDiscountPopup(title, desc){
+  var t=document.getElementById("slotPopText"), d=document.getElementById("slotPopDesc");
+  var go=document.getElementById("slotPopGo"), later=document.getElementById("slotPopLater");
+  if(!t) return;
+  t.textContent=title; if(d) d.textContent=desc||"";
+  if(go){ go.textContent="확인"; go.onclick=function(){ closeOverlay("slotPopOv"); }; }
+  if(later) later.style.display="none";
+  openOverlay("slotPopOv");
+}
 function maybeSlotPopup(prevFree){
   if(!slotActive() || appliedCode) return;
   var ev = slotEval();
@@ -3814,6 +3823,7 @@ function maybeSlotPopup(prevFree){
   document.getElementById("slotPopGo").onclick = function(){
     closeOverlay("slotPopOv"); openSlotPicker(cat);
   };
+  var laterBtn=document.getElementById("slotPopLater"); if(laterBtn) laterBtn.style.display="";
   document.getElementById("slotPopLater").onclick = function(){ closeOverlay("slotPopOv"); };
 }
 document.addEventListener("click", function(e){
@@ -3855,7 +3865,7 @@ document.addEventListener("submit", function(e){
     gaEvent("coupon_apply", {discount_percent: Math.max(0, Math.round(Number(displayCodePercent())||0)),
       reveal_free: appliedCode.revealFree ? 1 : 0, item_count: cartIds().length, value: totals().total});
     renderCodeBox(); renderAll(); refreshDetailIfOpen();
-    toast("할인코드 적용 · "+rateLabel(found.percent)+"% 할인");
+    showDiscountPopup(rateLabel(displayCodePercent())+"% 할인 적용!", "할인코드가 적용됐어요. 장바구니에서 할인된 금액을 확인하세요.");
   }).catch(function(){ codeApplying=false;
     if(msg){ msg.textContent="사용할 수 없는 코드"; msg.className="code-msg show error"; } });
 });
