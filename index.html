@@ -851,6 +851,11 @@ var ownedLookupEmail = "";
 var ownedChecking = false;
 function isOwnedId(id){ return !!ownedIds[Number(id)]; }
 function ownedCount(){ return Object.keys(ownedIds).length; }
+function ownedVisibleCount(){
+  return PRODUCTS.filter(function(p){
+    return isActiveProduct(p) && !isSetProduct(p) && isOwnedId(p.id);
+  }).length;
+}
 function ownedInfoInIds(ids){
   var owned = [], rest = [], ownedSub = 0, restSub = 0;
   (ids || []).forEach(function(id){
@@ -3246,9 +3251,15 @@ function renderTabs(){
      세일 시작·종료(1초 타이머)와 shop-data.json 갱신 때 renderAll이
      다시 호출되므로 탭 표시도 그때 함께 반영된다. */
   if(saleN === 0 && activeCat === "timesale") activeCat = "all";
-  document.getElementById("tabs").innerHTML = CATS.filter(function(c){
+  var cats = CATS.filter(function(c){
     return c.key !== "timesale" || saleN > 0;
-  }).map(function(c){
+  });
+  /* 구매 내역 확인 완료 후에만 전 카테고리 통합 '구매함' 칩을
+     일괄 구매자 전용 옆(맨 뒤)에 붙인다. */
+  var ownedN = ownedLookupName ? ownedVisibleCount() : 0;
+  if(ownedN > 0) cats.push({key:"owned", label:"구매함 "+ownedN+"종"});
+  else if(activeCat === "owned") activeCat = "all";
+  document.getElementById("tabs").innerHTML = cats.map(function(c){
     var cls = (activeCat===c.key?"on":"")+(c.key==="timesale"?" sale-tab":"")+(c.key==="sets"?" set-tab":"");
     var count = c.key==="timesale"
       ? ' <span class="tab-count" aria-label="진행 중인 타임세일 '+saleN+'종">'+saleN+'</span>'
@@ -3401,14 +3412,15 @@ function visible(){
       if(q && p.name.toLowerCase().indexOf(q)<0) return false;
       return true;
     }
-    if(activeCat!=="all" && activeCat!=="timesale" && p.cat!==activeCat) return false;
+    if(activeCat==="owned"){ if(!isOwnedId(p.id)) return false; }
+    else if(activeCat!=="all" && activeCat!=="timesale" && p.cat!==activeCat) return false;
     /* 장르 필터는 프리셋(스페셜·시즌) 목록에만 적용한다.
        캐논·니콘·패키지·세트 탭 구조는 그대로 둔다. */
     if(activeGenre!=="전체" && genreFilterApplies()){
       if(p.cat!=="special" && p.cat!=="season") return false;
       if(productGenres(p).indexOf(activeGenre) < 0) return false;
     }
-    if(activeSituation){
+    if(activeSituation && activeCat!=="owned"){
       var sit = situationByKey(activeSituation);
       if(!sit || sit.ids.indexOf(p.id) < 0) return false;
     }
