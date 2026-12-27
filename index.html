@@ -1990,8 +1990,6 @@ function initCodeBox(){
       renderCodeBox();
       renderAll();
       refreshDetailIfOpen();
-      if(typeof showDiscountPopup === "function")
-        showDiscountPopup(rateLabel(displayCodePercent())+"% 할인 적용!", "할인코드가 적용됐어요. 장바구니에서 할인된 금액을 확인하세요.");
       var unmet = [];
       if(!codeMinOrderMet())
         unmet.push(won(appliedCode.minOrderAmount)+" 이상 주문 시 사용 가능");
@@ -3867,7 +3865,7 @@ document.addEventListener("submit", function(e){
     gaEvent("coupon_apply", {discount_percent: Math.max(0, Math.round(Number(displayCodePercent())||0)),
       reveal_free: appliedCode.revealFree ? 1 : 0, item_count: cartIds().length, value: totals().total});
     renderCodeBox(); renderAll(); refreshDetailIfOpen();
-    showDiscountPopup(rateLabel(displayCodePercent())+"% 할인 적용!", "할인코드가 적용됐어요. 장바구니에서 할인된 금액을 확인하세요.");
+    toast("할인코드 적용 · "+rateLabel(found.percent)+"% 할인");
   }).catch(function(){ codeApplying=false;
     if(msg){ msg.textContent="사용할 수 없는 코드"; msg.className="code-msg show error"; } });
 });
@@ -3955,6 +3953,7 @@ function toggle(id){
   var product = byId[id];
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
      (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
+  var prevCodePercent = (typeof displayCodePercent === "function") ? displayCodePercent() : 0;
   var prevSlotFree = {};
   if(typeof slotEval === "function"){
     var evPrev = slotEval();
@@ -3987,7 +3986,12 @@ function toggle(id){
       msg += " · 할인코드 "+progress.count+"/"+progress.need+"개 · 할인 미적용";
   }
   toast(msg);
-  if(cart[id]) maybeSlotPopup(prevSlotFree);
+  if(cart[id]){
+    var nowCodePercent = (typeof displayCodePercent === "function") ? displayCodePercent() : 0;
+    if(appliedCode && nowCodePercent > prevCodePercent && nowCodePercent > 0)
+      showDiscountPopup(rateLabel(nowCodePercent)+"% 할인 적용!", "조건을 달성해서 할인이 적용됐어요.");
+    else maybeSlotPopup(prevSlotFree);
+  }
   if(document.getElementById("detailOv").classList.contains("open")) openDetail(id);
 }
 
