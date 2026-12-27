@@ -1990,6 +1990,8 @@ function initCodeBox(){
       renderCodeBox();
       renderAll();
       refreshDetailIfOpen();
+      if(typeof showDiscountPopup === "function")
+        showDiscountPopup(rateLabel(displayCodePercent())+"% 할인 적용!", "할인코드가 적용됐어요. 장바구니에서 할인된 금액을 확인하세요.");
       var unmet = [];
       if(!codeMinOrderMet())
         unmet.push(won(appliedCode.minOrderAmount)+" 이상 주문 시 사용 가능");
