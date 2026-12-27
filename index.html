@@ -3648,7 +3648,7 @@ function renderCart(){
     .filter(function(p){ return p && !covered[p.id]; })
     .sort(function(a,b){ return PRODUCTS.indexOf(a)-PRODUCTS.indexOf(b); })
     .forEach(function(p){
-      var isSlotFree = (t.slotIds && t.slotIds.indexOf(p.id) >= 0) || (typeof slotFreeIds !== "undefined" && slotFreeIds.indexOf(p.id) >= 0);
+      var isSlotFree = (t.slotIds && t.slotIds.length) ? t.slotIds.indexOf(p.id) >= 0 : (typeof slotFreeIds !== "undefined" && slotFreeIds.indexOf(p.id) >= 0);
       rowsHtml.push('<div class="item"><span class="nm">'+esc(p.name)+
         (isSlotFree?' <span class="slot-free-badge">무료 슬롯</span>':"")+
         (p.fix>0?' <span style="color:var(--amber2)">+ fix '+p.fix+'종</span>':"")+'</span>'+
