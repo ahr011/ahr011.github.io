@@ -558,6 +558,11 @@
   .slot-pick img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
   .slot-pick.sel{border-color:#ffb02e;box-shadow:0 0 0 2px #ffb02e}
   .slot-pick .nm{font-size:12px;display:block;margin-top:4px}
+  .sample-slide{position:relative}
+  .sample-slide .slide-btn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;
+    border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:24px;cursor:pointer;z-index:2}
+  .sample-slide .slide-prev{left:10px}.sample-slide .slide-next{right:10px}
+  .sample-slide .slide-dots{text-align:center;letter-spacing:6px;padding:6px 0 0;font-size:12px}
 </style>
 </head>
 <body>
@@ -3361,7 +3366,12 @@ function openDetail(id){
       ' 개별 구매 불가.</p>' : "";
   document.getElementById("detailSheet").innerHTML =
     '<button class="x" data-close aria-label="닫기">✕</button>'+
-    (p.img
+    (p.id===1
+      ? '<div class="sample-slide" id="sampleSlide"><img class="img" id="sampleSlideImg" src="'+esc(p.img||"")+'" alt="'+esc(p.name)+' 샘플 사진">'+
+        '<button type="button" class="slide-btn slide-prev" id="samplePrev" aria-label="이전 사진">‹</button>'+
+        '<button type="button" class="slide-btn slide-next" id="sampleNext" aria-label="다음 사진">›</button>'+
+        '<div class="slide-dots" id="sampleDots"></div></div>'
+      : p.img
       ? '<img class="img" src="'+esc(p.img)+'" alt="'+esc(p.name)+' 샘플 사진" width="320" height="240" decoding="async" data-thumb-img data-product-id="'+p.id+'">'
       : placeholderHtml(p, true))+
     '<h2>'+esc(p.name)+'</h2>'+
@@ -3385,6 +3395,23 @@ function openDetail(id){
       '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
         "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>');
   openOverlay("detailOv");
+  if(p.id===1) initSampleSlide(p);
+}
+function initSampleSlide(p){
+  var img=document.getElementById("sampleSlideImg"); if(!img) return;
+  var imgs=p.img?[img.src]:[]; var i=0;
+  function show(){
+    if(imgs[i]) img.src=imgs[i];
+    var d=document.getElementById("sampleDots");
+    if(d) d.textContent=imgs.map(function(_,k){return k===i?"●":"○";}).join("");
+  }
+  var prev=document.getElementById("samplePrev"), next=document.getElementById("sampleNext");
+  if(prev) prev.onclick=function(){ if(imgs.length){ i=(i-1+imgs.length)%imgs.length; show(); } };
+  if(next) next.onclick=function(){ if(imgs.length){ i=(i+1)%imgs.length; show(); } };
+  show();
+  fetch("assets/samples/special-1.json").then(function(r){return r.json();}).then(function(list){
+    if(Array.isArray(list)&&list.length){ imgs=imgs.concat(list); show(); }
+  }).catch(function(){});
 }
 
 /* 새 할인 세트 상세: 구성 상품명 목록과 샘플 블로그 링크(없으면 링크 없음) */
