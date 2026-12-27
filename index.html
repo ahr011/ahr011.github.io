@@ -3737,10 +3737,12 @@ function renderSlotCart(t){
     if(info.applied){
       html += '<div class="slot-banner">'+label+' 적용 중 — 무료 '+info.free_slots+'종 0원 적용 중!</div>';
     } else {
-      var earned = Math.floor(info.total / slotCfg.buy) * slotCfg.free;
-      if(earned > 0){
-        html += '<div class="slot-banner">'+label+' — 무료 슬롯 '+earned+'개 확정!</div>';
-        for(var si=0; si<earned; si++){
+      var span = slotCfg.buy + slotCfg.free;
+      var inSpan = info.total % span;
+      var empty = inSpan >= slotCfg.buy ? span - inSpan : 0;
+      if(empty > 0){
+        html += '<div class="slot-banner">'+label+' — 무료 슬롯 '+empty+'개 확정!</div>';
+        for(var si=0; si<empty; si++){
           html += '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
             '<span class="nm"><b>무료 슬롯 '+(si+1)+'</b> · 눌러서 프리셋 고르기</span>'+
             '<span class="pr">0원</span></div>';
