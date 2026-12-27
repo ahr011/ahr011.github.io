@@ -98,6 +98,9 @@
     line-height:1.2;color:#b7e4b7;word-break:keep-all}
   .code-free-sub{display:block;margin-top:4px;font-size:14.5px;font-weight:600;color:var(--text);line-height:1.5;word-break:keep-all}
   .badge.code{background:#14532d;color:#b7e4b7}
+  .badge.owned{background:#2e5d2e;color:#dff5df}
+  .add:disabled,.order:disabled{opacity:.55;cursor:default}
+  #ownedBox input{text-transform:none}
   /* 최소 개수 미달: 코드가 입력됐어도 아직 할인이 안 된다는 게 한눈에 보이게
      초록(적용됨)이 아니라 주황 경고색으로 바꾼다 */
   .codebox.applied.pending{background:#2b1607;border-color:#9a4a12}
@@ -589,6 +592,18 @@
     </form>
   </section>
 
+  <section class="codebox" id="ownedBox" aria-label="기존 구매자 확인" style="margin-top:10px">
+    <button type="button" id="ownedToggle" aria-expanded="false" style="background:none;border:0;color:var(--amber2);font-weight:800;font-size:15px;cursor:pointer;padding:2px 0">이미 구매하신 프리셋이 있나요? 구매 내역 확인 ›</button>
+    <div id="ownedForm" hidden>
+      <p style="color:#cbb;font-size:13px;line-height:1.5;margin:8px 0">주문 시의 이름과 이메일 주소를 작성해주세요</p>
+      <div class="code-row" style="flex-wrap:wrap;gap:8px">
+        <input id="ownedName" type="text" placeholder="이름" autocomplete="name" style="flex:1;min-width:110px">
+        <input id="ownedEmail" type="email" placeholder="받을 메일 주소" autocomplete="email" inputmode="email" style="flex:2;min-width:170px">
+        <button type="button" class="code-apply" id="ownedCheck">확인</button>
+      </div>
+      <p class="code-msg" id="ownedMsg" role="status" aria-live="polite"></p>
+    </div>
+  </section>
 
   <div class="toolbar">
     <div class="tabs" id="tabs" role="tablist"></div>
@@ -821,12 +836,87 @@ PRODUCTS.forEach(function(p){
 /* active:false이거나 동기화 목록에서 사라진 수동 상품(hidden)은
    목록·탭 개수·검색·장바구니 어디에도 나오지 않는다. */
 function isActiveProduct(p){ return !!(p && p.active !== false && p.hidden !== true); }
+/* ---------- 기존 구매자 조회 ----------
+   주문 시 이름·메일로 조회한 구매함 상품 id 목록. 구매함 단품은
+   장바구니에 담지 않고(담겨 있으면 뺀다), 패키지(일괄·세트) 완성
+   판정에는 구매함 구성품을 포함해 본인 가격으로 계산한다:
+   본인 패키지 가격 = 패키지 가격 - 구매함 구성품 정가 합 x
+   (1 - 패키지 할인율). 할인코드·무료 슬롯과 겹치면 제외를 먼저
+   반영한 나머지 금액 기준으로 기존 큰 할인 하나만 규칙을 따른다.
+   조회 이름은 주문 제출 payload(ownedLookupName)에 실어 서버가
+   입금자명과 대조할 수 있게 한다. */
+var ownedIds = {};        /* id -> true */
+var ownedLookupName = ""; /* 조회에 성공한 이름 */
+var ownedLookupEmail = "";
+var ownedChecking = false;
+function isOwnedId(id){ return !!ownedIds[Number(id)]; }
+function ownedCount(){ return Object.keys(ownedIds).length; }
+function ownedInfoInIds(ids){
+  var owned = [], rest = [], ownedSub = 0, restSub = 0;
+  (ids || []).forEach(function(id){
+    var p = byId[id];
+    var price = p ? (isSetProduct(p) ? setOriginalPrice(p)
+                                     : Number(p.price) || 0) : 0;
+    if(isOwnedId(id)){ owned.push(id); ownedSub += price; }
+    else { rest.push(id); restSub += price; }
+  });
+  return {ownedIds:owned, restIds:rest, ownedN:owned.length,
+          restN:rest.length, ownedSub:ownedSub, restSub:restSub};
+}
+/* 패키지 완성: 구성품이 전부 장바구니에 있거나 구매함이고,
+   실제로 담긴 상품이 하나라도 있을 때만 적용한다(전부 구매함이면
+   빈 장바구니에 패키지가 적용되지 않는다). */
+function packageComplete(ids){
+  if(!ids || !ids.length) return false;
+  var anyCart = false;
+  for(var i = 0; i < ids.length; i++){
+    if(cart[ids[i]]) anyCart = true;
+    else if(!isOwnedId(ids[i])) return false;
+  }
+  return anyCart;
+}
+/* 패키지 할인액(구매함 제외 반영): 제외 금액을 패키지 가격에서
+   먼저 뺀 본인 가격과 나머지 정상가 합의 차이. 구매함이 없으면
+   기존 할인액 그대로다. */
+function groupPersonalDiscount(subFull, groupDiscount, ownedSub, restSub){
+  if(!ownedSub || !(subFull > 0)) return groupDiscount;
+  var priceFull = subFull - groupDiscount;
+  var exclusion = Math.round(ownedSub * priceFull / subFull);
+  return Math.max(0, restSub - Math.max(0, priceFull - exclusion));
+}
+function setOwnedInfo(p){ return ownedInfoInIds(setComponentIds(p)); }
+function setPersonalOriginal(p){
+  return Math.max(0, setOriginalPrice(p) - setOwnedInfo(p).ownedSub);
+}
+function setPersonalPriceOf(p){
+  var o = setOriginalPrice(p), info = setOwnedInfo(p);
+  if(!info.ownedSub || !(o > 0)) return setPriceOf(p);
+  return Math.max(0, setPriceOf(p) -
+    Math.round(info.ownedSub * setPriceOf(p) / o));
+}
+function setPersonalAmountOf(p){
+  return Math.max(0, setPersonalOriginal(p) - setPersonalPriceOf(p));
+}
+function setAllOwned(p){
+  if(!p) return false;
+  if(isOwnedId(p.id)) return true;
+  var ids = setComponentIds(p);
+  return ids.length > 0 && ids.every(function(id){ return isOwnedId(id); });
+}
+function legacySetOwnedInfo(){ return ownedInfoInIds(SET_IDS); }
+function legacySetPersonalPrice(){
+  var info = legacySetOwnedInfo();
+  if(!info.ownedSub) return setSalePrice();
+  return Math.max(0, info.restSub - groupPersonalDiscount(
+    setSubtotal(), setDiscountAmount(), info.ownedSub, info.restSub));
+}
 function pruneCart(){
   if(typeof cart === "undefined" || !cart) return false;
   var changed = false;
   Object.keys(cart).forEach(function(id){
     var p = byId[Number(id)];
     if(!p || !isActiveProduct(p) || p.cat === "bundle" ||
+       isOwnedId(id) || (isSetProduct(p) && setAllOwned(p)) ||
        (isFreeProduct(p) && !isFreeRevealedProduct(p))){
       delete cart[id]; changed = true;
     }
@@ -1001,7 +1091,7 @@ function codeAmountForSet(p){
   if(!appliedCode || !codeAppliesToSet(p)) return 0;
   var pct = effectiveCodePercent();
   if(!(pct > 0)) return 0;
-  var o = setOriginalPrice(p);
+  var o = setPersonalOriginal(p);
   if(!(o > 0)) return 0;
   var off = o - Math.round(o * (100 - pct) / 100);
   return off > 0 ? off : 0;
@@ -1010,7 +1100,7 @@ function codeAmountForSet(p){
    최대 할인 금액 상한이 있으면 코드 할인액이 상한까지만 반영된다
    (장바구니 안 실제 배분은 totals가 다시 계산한다). */
 function effSetPrice(p){
-  var o = setOriginalPrice(p), amt = setAmountOf(p);
+  var o = setPersonalOriginal(p), amt = setPersonalAmountOf(p);
   var codeAmt = codeAmountForSet(p), disc = amt;
   if(codeAmt > amt){
     var alloc = codeAmt;
@@ -1021,7 +1111,7 @@ function effSetPrice(p){
   return o - disc;
 }
 function setCodeWinsStandalone(p){
-  return !!appliedCode && effSetPrice(p) < setPriceOf(p);
+  return !!appliedCode && effSetPrice(p) < setPersonalPriceOf(p);
 }
 function newSetProducts(){
   if(SET_PACKAGES_PAUSED) return [];
@@ -1123,11 +1213,11 @@ function priceHtml(p){
    할인이 닿지 않은 상품은 개별 할인 또는 원래 가격으로 표시한다. */
 function itemPriceHtml(p, covered, alloc){
   if(isSetProduct(p)){
-    var so = setOriginalPrice(p);
+    var so = setPersonalOriginal(p);
     if(alloc && alloc[p.id])
       return '<s>'+won(so)+'</s><b>'+won(so - alloc[p.id])+'</b>';
-    if(setAmountOf(p) > 0)
-      return '<s>'+won(so)+'</s><b>'+won(setPriceOf(p))+'</b>';
+    if(setPersonalAmountOf(p) > 0)
+      return '<s>'+won(so)+'</s><b>'+won(setPersonalPriceOf(p))+'</b>';
     return won(so);
   }
   if(!covered && alloc){
@@ -1143,17 +1233,20 @@ function itemPriceHtml(p, covered, alloc){
 }
 function priceText(p, covered, alloc){
   if(isSetProduct(p)){
-    var so = setOriginalPrice(p);
+    var so = setPersonalOriginal(p);
+    var ownedNote = setOwnedInfo(p).ownedN
+      ? " · 이미 구매한 "+setOwnedInfo(p).ownedN+"종 제외" : "";
     if(alloc && alloc[p.id]){
       var full = codeAmountForSet(p);
       return won(so - alloc[p.id])+" (정상가 "+won(so)+" · 할인코드 "+
         appliedCode.code+" "+rateLabel(displayCodePercent())+"% 할인 세트"+
+        ownedNote+
         (full && alloc[p.id] < full ? " · 최대 할인 금액 적용" : "")+")";
     }
-    if(setAmountOf(p) > 0)
-      return won(setPriceOf(p))+" (정상가 "+won(so)+" · "+
-        rateLabel(setRateOf(p))+"% 할인 세트)";
-    return won(so);
+    if(setPersonalAmountOf(p) > 0)
+      return won(setPersonalPriceOf(p))+" (정상가 "+won(so)+" · "+
+        rateLabel(setRateOf(p))+"% 할인 세트"+ownedNote+")";
+    return won(so)+(ownedNote ? " ("+ownedNote.slice(3)+")" : "");
   }
   if(!covered && alloc){
     if(alloc[p.id]){
@@ -1235,6 +1328,9 @@ function refreshRankBadges(){
 function badgesHtml(p){
   if(isSetProduct(p)){
     var sb = "";
+    if(setAllOwned(p)) sb += '<span class="badge owned">구매함</span>';
+    else if(setOwnedInfo(p).ownedN)
+      sb += '<span class="badge owned">구매함 '+setOwnedInfo(p).ownedN+'종 제외</span>';
     if(setCodeWinsStandalone(p))
       sb += '<span class="badge code">할인코드 '+rateLabel(displayCodePercent())+'% 할인</span>';
     else if(setAmountOf(p) > 0)
@@ -1243,6 +1339,7 @@ function badgesHtml(p){
     return sb;
   }
   var b = "";
+  if(isOwnedId(p.id)) b += '<span class="badge owned">구매함</span>';
   /* 신제품 배지: 수동 추가 상품 중 배지 시작일(2026-12-26) 이후 생성,
      생성 후 30일 이내만. 기존 상품 전체가 최근 생성이라 시작일 이전은 제외 */
   if(p.manual && p.createdAt && p.createdAt >= 1798210800000 &&
@@ -1385,7 +1482,7 @@ function cartSubtotal(){
   var sum = 0;
   cartIds().forEach(function(id){
     var p = byId[id];
-    if(p) sum += isSetProduct(p) ? setOriginalPrice(p) : p.price;
+    if(p) sum += isSetProduct(p) ? setPersonalOriginal(p) : p.price;
   });
   return sum;
 }
@@ -2037,6 +2134,100 @@ function initCodeBox(){
     }
   });
 }
+/* ---------- 기존 구매자 조회 창구 ---------- */
+function setOwnedMsg(msg, isError){
+  var el = document.getElementById("ownedMsg");
+  if(!el) return;
+  el.textContent = msg || "";
+  el.className = "code-msg" + (msg ? " show" : "") + (isError ? " error" : "");
+}
+function initOwnedBox(){
+  var toggle = document.getElementById("ownedToggle");
+  var form = document.getElementById("ownedForm");
+  var checkBtn = document.getElementById("ownedCheck");
+  if(!toggle || !form || !checkBtn) return;
+  toggle.addEventListener("click", function(){
+    form.hidden = !form.hidden;
+    toggle.setAttribute("aria-expanded", form.hidden ? "false" : "true");
+  });
+  function fail(){
+    ownedChecking = false;
+    checkBtn.disabled = false;
+    setOwnedMsg("구매 내역을 찾지 못했어요. 주문 시 이름과 메일을 확인해 주세요.", true);
+  }
+  function check(){
+    if(ownedChecking) return;
+    if(typeof orderSending !== "undefined" && (orderSending || orderDone)){
+      toast(orderSending ? "접수 중입니다 · 잠시만 기다려주세요"
+                         : "접수 완료 · 확인하고 닫아주세요");
+      return;
+    }
+    var name = document.getElementById("ownedName").value.trim();
+    var email = document.getElementById("ownedEmail").value.trim();
+    if(!name || !email){ setOwnedMsg("이름과 메일을 입력해 주세요.", true); return; }
+    ownedChecking = true;
+    checkBtn.disabled = true;
+    setOwnedMsg("구매 내역 확인 중…", false);
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timeoutId = controller
+      ? setTimeout(function(){ controller.abort(); }, 10000) : null;
+    fetch("https://ai-office-relay-nith.onrender.com/api/owned-lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({name:name, email:email}),
+      signal: controller ? controller.signal : undefined
+    }).then(function(res){
+      return res.json().catch(function(){ return null; }).then(function(data){
+        if(!res.ok || !data || !Array.isArray(data.ownedIds) ||
+           !data.ownedIds.length) throw new Error("owned lookup failed");
+        return data.ownedIds;
+      });
+    }).then(function(ids){
+      if(timeoutId) clearTimeout(timeoutId);
+      ownedChecking = false;
+      checkBtn.disabled = false;
+      /* 조회 응답이 오는 사이 주문 접수가 시작됐으면 금액이 바뀌지
+         않도록 이번 조회는 반영하지 않는다. */
+      if(typeof orderSending !== "undefined" && (orderSending || orderDone)){
+        setOwnedMsg("", false);
+        return;
+      }
+      var next = {};
+      ids.forEach(function(id){
+        var n = Number(id);
+        if(isFinite(n) && Math.floor(n) === n && n > 0) next[n] = true;
+      });
+      if(!Object.keys(next).length){ fail(); return; }
+      ownedIds = next;
+      ownedLookupName = name;
+      ownedLookupEmail = email;
+      var removed = 0;
+      cartIds().forEach(function(id){
+        var p = byId[id];
+        if(isOwnedId(id) || (p && isSetProduct(p) && setAllOwned(p))){
+          delete cart[id]; removed++;
+          slotFreeIds = slotFreeIds.filter(function(x){ return x !== id; });
+        }
+      });
+      var n = ownedCount();
+      toggle.textContent = "구매 내역 확인 완료 · "+n+"종 구매함";
+      setOwnedMsg("확인 완료 · 이미 구매한 상품 "+n+"종을 표시했어요."+
+        " 패키지는 이미 구매한 구성품을 제외한 가격으로 보여요."+
+        (removed ? " 장바구니에서 구매함 "+removed+"종을 뺐어요." : ""), false);
+      renderAll();
+      refreshDetailIfOpen();
+    }).catch(function(){
+      if(timeoutId) clearTimeout(timeoutId);
+      fail();
+    });
+  }
+  checkBtn.addEventListener("click", check);
+  ["ownedName", "ownedEmail"].forEach(function(id){
+    document.getElementById(id).addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); check(); }
+    });
+  });
+}
 /* shop-data.json을 읽은 뒤 암호문 목록을 반영하고, 저장돼 있던 코드를
    다시 복호화해 적용한다. 복호화 실패·만료·비활성이면 조용히 해제한다.
    가격·목록 변화 여부를 Promise로 돌려준다. */
@@ -2275,8 +2466,7 @@ function clearPreferredBulkForIds(ids){
    겹쳐 적용하지 않는다(기존 동작 유지). 캐논·니콘은 독립이다. */
 function selectedBulkPackages(){
   var candidates = visibleBulkPackages().filter(function(b){
-    var ids = bulkPackageIds(b);
-    return ids.length > 0 && ids.every(function(id){ return cart[id]; });
+    return packageComplete(bulkPackageIds(b));
   });
   function best(scope){
     var list = candidates.filter(function(b){ return b.scope === scope; });
@@ -2289,8 +2479,7 @@ function selectedBulkPackages(){
   }
   var selected = [];
   var preset = best("special+season");
-  var setN = SET_IDS.filter(function(id){ return cart[id]; }).length;
-  var setAll = setAvailable() && setN === SET_IDS.length;
+  var setAll = setAvailable() && packageComplete(SET_IDS);
   if(preset) selected.push(preset);
   else if(!setAll){
     ["special","season"].forEach(function(scope){
@@ -2312,7 +2501,7 @@ function groupCoverage(){
   }
   return {selected:selected,
           bundleAll:hasScope("special+season"),
-          setAll:setAvailable() && setN === SET_IDS.length, setN:setN,
+          setAll:setAvailable() && packageComplete(SET_IDS), setN:setN,
           specialAll:hasScope("special"), seasonAll:hasScope("season"),
           canonAll:hasScope("canon"), nikonAll:hasScope("nikon")};
 }
@@ -2460,7 +2649,7 @@ function slotEval(cov){
   var setCompCats = [];
   var setN = SET_IDS.filter(function(id){ return !!cart[id]; }).length;
   var setAvail = isActiveProduct(SET_PRODUCT) && SET_IDS.every(function(id){ return isActiveProduct(byId[id]); });
-  if(setAvail && setN === SET_IDS.length && !cov.bundleAll){
+  if(setAvail && packageComplete(SET_IDS) && !cov.bundleAll){
     SET_IDS.forEach(function(cid){ var comp = byId[cid]; if(comp && comp.cat) setCompCats.push(comp.cat); });
   }
   cartIds().forEach(function(id){
@@ -2555,7 +2744,7 @@ function totals(){
   var candidates = [];
   var cartSets = [];
   cartIds().forEach(function(id){ var p=byId[id];
-    sub += isSetProduct(p) ? setOriginalPrice(p) : p.price;
+    sub += isSetProduct(p) ? setPersonalOriginal(p) : p.price;
     if(isSetProduct(p)) cartSets.push(p);
     if(p.cat==="special"||p.cat==="season") presetSub+=p.price;
     if(p.cat==="special") specialSub+=p.price;
@@ -2605,31 +2794,40 @@ function totals(){
   /* 적용된 할인 패키지마다 패키지 할인액과 코드 할인액 중 큰 쪽만
      적용한다. 이름·할인율·범위는 bulkPackages 데이터를 따른다. */
   var bulkDiscs = cov.selected.map(function(b){
-    var ids = bulkPackageIds(b), subTotal = subtotalIds(ids);
+    var ids = bulkPackageIds(b), subFull = subtotalIds(ids);
+    var ownedInfo = ownedInfoInIds(ids);
+    var subTotal = ownedInfo.restSub;
     var indAmt = b.cats.reduce(function(sum, cat){
       return sum + (ind[cat] || 0);
     }, 0);
     var info = groupInfo(true, subTotal,
-      Math.round(subTotal * b.rate / 100), indAmt,
-      bulkPackageName(b), ids.length, b.cats.slice());
+      groupPersonalDiscount(subFull, Math.round(subFull * b.rate / 100),
+        ownedInfo.ownedSub, subTotal), indAmt,
+      bulkPackageName(b), ownedInfo.restN, b.cats.slice());
     info.id = b.id; info.name = bulkPackageName(b);
     info.scope = b.scope; info.cats = b.cats.slice();
     info.scopeLabel = BULK_SCOPE_LABEL[b.scope];
-    info.ids = ids; info.sub = subTotal; info.rate = b.rate;
+    info.ids = ids; info.cartIds = ownedInfo.restIds;
+    info.sub = subTotal; info.fullSub = subFull; info.rate = b.rate;
+    info.ownedN = ownedInfo.ownedN; info.ownedSub = ownedInfo.ownedSub;
     info.manual = b.manual;
     return info;
   });
-  var gSet     = groupInfo(!bundleAll && setAll, setSub, setDiscountAmount(),
-                     ind.set, "스페셜 올인+20세트 30종", SET_IDS.length,
+  var legacyOwned = legacySetOwnedInfo();
+  var gSet     = groupInfo(!bundleAll && setAll, setSub,
+                     groupPersonalDiscount(setSubtotal(), setDiscountAmount(),
+                       legacyOwned.ownedSub, legacyOwned.restSub),
+                     ind.set, "스페셜 올인+20세트 30종", legacyOwned.restN,
                      ["special","season"]);
   /* 관리자에서 만든 새 세트: 정상가 합계 기준 세트 할인액과 코드
      할인액 중 더 큰 하나만 적용한다. 코드가 이기면 코드 할인 후보로
      올려 최대 할인 금액 상한 배분도 함께 받는다. */
   var setDiscs = cartSets.map(function(p){
-    var amt = setAmountOf(p), codeAmt = codeAmountForSet(p);
+    var amt = setPersonalAmountOf(p), codeAmt = codeAmountForSet(p);
     var info = {kind:"group", setId:p.id, label:p.name, name:p.name, n:1,
-                price:setOriginalPrice(p), original:setOriginalPrice(p),
-                setPrice:setPriceOf(p), rate:setRateOf(p),
+                price:setPersonalOriginal(p), original:setPersonalOriginal(p),
+                setPrice:setPersonalPriceOf(p), rate:setRateOf(p),
+                ownedN:setOwnedInfo(p).ownedN,
                 amount:0, fallback:amt, extra:amt, codeWins:false};
     if(codeAmt > amt){
       info.amount = codeAmt;
@@ -2676,6 +2874,10 @@ function totals(){
        패키지 추가 할인 또는 코드 배분액을 뺀 값 */
     info.effPrice = info.sub - info.indAmt - info.extra -
       (info.codeWins ? info.codeAlloc : 0);
+  });
+  setDiscs.forEach(function(info){
+    info.effPrice = info.original - info.extra -
+      (info.codeWins ? (codeAlloc[info.setId] || 0) : 0);
   });
   var dPreset = groupDisc(bulkInfoOf("special+season")), dSet = groupDisc(gSet);
   var dSpecial = groupDisc(bulkInfoOf("special"));
@@ -2726,7 +2928,7 @@ function totals(){
           codeNikon:groupCodeWins(bulkInfoOf("nikon")),
           dPreset:dPreset, dSet:dSet, dSpecial:dSpecial, dSeason:dSeason,
           dCanon:dCanon, dNikon:dNikon, dBulk:dBulk, bulkDiscs:bulkDiscs,
-          seasonAll:cov.seasonAll, dNewSets:dNewSets,
+          seasonAll:cov.seasonAll, dNewSets:dNewSets, ownedN:ownedCount(),
           setDiscs:setDiscs, n:cartIds().length,
           presetN:presetCount(), specialN:countCat("special"),
           seasonN:countCat("season"), canonN:countCat("canon"),
@@ -2737,10 +2939,15 @@ function totals(){
 
 /* ---------- 일괄구매 묶음 배너 ---------- */
 function groupStandaloneTotal(ids, groupDiscount, ignoreCode){
-  var sub = 0, ind = 0, cats = [];
-  ids.forEach(function(id){ var p = byId[id]; if(!p) return; sub += p.price;
+  var subFull = 0, ind = 0, cats = [];
+  var ownedInfo = ownedInfoInIds(ids);
+  ids.forEach(function(id){ var p = byId[id]; if(!p) return; subFull += p.price;
     if(p.cat !== "bundle" && cats.indexOf(p.cat) < 0) cats.push(p.cat);
+    if(isOwnedId(id)) return;
     var sale = saleState(p); if(sale) ind += sale.off; });
+  var sub = ownedInfo.restSub;
+  groupDiscount = groupPersonalDiscount(subFull, groupDiscount,
+    ownedInfo.ownedSub, sub);
   /* 묶음 할인·코드 할인·개별 할인 합계 중 가장 큰 하나만 적용한 가격.
      코드 할인은 구성 카테고리가 모두 적용 범위에 들고 최소 주문 금액·
      최소 구매 개수를 충족할 때만 비교에 들어가며, 최대 할인 금액 상한이
@@ -2793,9 +3000,13 @@ function renderSet(){
     blog.hidden = !SET_PRODUCT.blog;
     if(SET_PRODUCT.blog) blog.href = SET_PRODUCT.blog;
   }
-  var done = setAvailable() && SET_IDS.every(function(id){return cart[id];});
+  var ownedInfo = legacySetOwnedInfo();
+  var allOwned = ownedInfo.restN === 0 && ownedInfo.ownedN > 0;
+  var done = setAvailable() && packageComplete(SET_IDS);
   var discount = setDiscountAmount();
   var total = groupStandaloneTotal(SET_IDS, discount);
+  if(desc && ownedInfo.ownedN && !allOwned)
+    desc.innerHTML += '<br><b>이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b>';
   var tag = document.getElementById("setTag");
   var setCodeWins = total < groupStandaloneTotal(SET_IDS, discount, true);
   if(tag){
@@ -2814,14 +3025,15 @@ function renderSet(){
   var wasEl = document.getElementById("setPriceWas");
   if(wasEl){
     wasEl.textContent = won(setSubtotal());
-    wasEl.hidden = !(total < setSubtotal());
+    wasEl.hidden = allOwned || !(total < setSubtotal());
   }
   var priceEl = document.getElementById("setPriceNow");
-  if(priceEl) priceEl.textContent = won(total);
+  if(priceEl) priceEl.textContent = allOwned ? "구매함" : won(total);
   var btn = document.getElementById("addSet");
-  btn.disabled = !setAvailable();
-  btn.textContent = done ? "세트 담김 ✓ · 빼기"
-    : "세트 "+SET_IDS.length+"종 담기 · "+won(total);
+  btn.disabled = !setAvailable() || allOwned;
+  btn.textContent = allOwned ? "구매함"
+    : done ? "세트 담김 ✓ · 빼기"
+    : "세트 "+ownedInfo.restN+"종 담기 · "+won(total);
   btn.classList.toggle("done", done);
   btn.setAttribute("aria-pressed", done ? "true" : "false");
 }
@@ -2831,6 +3043,8 @@ function renderSet(){
    기존 세트 상세와 같은 상세 창이 열린다. */
 function setBannerHtml(p){
   var inCart = !!cart[p.id];
+  var ownedInfo = setOwnedInfo(p);
+  var allOwned = setAllOwned(p);
   var n = setComponentCount(p);
   var names = setComponentNames(p);
   var original = setOriginalPrice(p), eff = effSetPrice(p);
@@ -2858,18 +3072,22 @@ function setBannerHtml(p){
         esc(p.name)+' 자세히 보기">'+esc(p.name)+'</button></h3>'+
       (p.desc ? '<p class="setdeal-desc">'+esc(p.desc)+'</p>' : "")+
       comp+
+      (ownedInfo.ownedN && !allOwned
+        ? '<p class="setdeal-comp"><b>이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b></p>' : "")+
       '<div class="setdeal-links">'+
         '<button type="button" class="setdeal-link" data-detail="'+p.id+'">구성 자세히 보기</button>'+
         (p.blog ? '<a href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플사진 더 보기 ↗</a>' : "")+
       '</div>'+
     '</div>'+
     '<div class="setdeal-side">'+
-      '<div class="setdeal-price">'+(eff < original ? '<s>'+won(original)+'</s>' : "")+
-        '<strong>'+won(eff)+'</strong></div>'+
+      '<div class="setdeal-price">'+(allOwned ? '<strong>구매함</strong>'
+        : (eff < original ? '<s>'+won(original)+'</s>' : "")+
+          '<strong>'+won(eff)+'</strong>')+'</div>'+
       '<button type="button" class="'+(inCart?"done":"")+'" data-add="'+p.id+
-        '" aria-pressed="'+(inCart?"true":"false")+'">'+
-        (inCart ? "세트 담김 ✓ · 빼기"
-          : "세트 "+(n ? n+"종 " : "")+"담기 · "+won(eff))+'</button>'+
+        '" aria-pressed="'+(inCart?"true":"false")+'"'+(allOwned && !inCart ? " disabled" : "")+'>'+
+        (allOwned && !inCart ? "구매함"
+          : inCart ? "세트 담김 ✓ · 빼기"
+          : "세트 "+(n ? (n - ownedInfo.ownedN)+"종 " : "")+"담기 · "+won(eff))+'</button>'+
     '</div></article>';
 }
 /* 일괄구매 묶음 배너: 세트 배너와 같은 형태로 이름·설명·정상가 취소선·
@@ -2880,7 +3098,9 @@ function setBannerHtml(p){
 function bulkBannerHtml(b){
   var ids = bulkPackageIds(b);
   var name = bulkPackageName(b);
-  var done = ids.length > 0 && ids.every(function(id){return cart[id];});
+  var ownedInfo = ownedInfoInIds(ids);
+  var allOwned = ownedInfo.restN === 0 && ownedInfo.ownedN > 0;
+  var done = packageComplete(ids);
   var sub = subtotalIds(ids);
   var groupDiscAmt = Math.round(sub * b.rate / 100);
   var priceVal = groupStandaloneTotal(ids, groupDiscAmt);
@@ -2913,15 +3133,20 @@ function bulkBannerHtml(b){
         : b.scope==="nikon"
         ? '<p class="setdeal-desc" style="font-size:16px"><b>니콘 픽쳐컨트롤 11종 통합 가이드(p.31) 동봉</b> — '+
           '11종 전체를 한 권으로 정리한 통합 가이드가 함께 발송됩니다.</p>' : '')+
+      (ownedInfo.ownedN && !allOwned
+        ? '<p class="setdeal-comp"><b>이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b></p>' : "")+
       countdownHtml("할인 패키지", b.endsAt)+
     '</div>'+
     '<div class="setdeal-side">'+
-      '<div class="setdeal-price">'+(priceVal < sub ? '<s>'+won(sub)+'</s>' : "")+
-        '<strong>'+won(priceVal)+'</strong></div>'+
+      '<div class="setdeal-price">'+(allOwned ? '<strong>구매함</strong>'
+        : (priceVal < sub ? '<s>'+won(sub)+'</s>' : "")+
+          '<strong>'+won(priceVal)+'</strong>')+'</div>'+
       '<button type="button" data-bulk="'+esc(b.id)+'" class="'+(done?"done":"")+'"'+
-        ' aria-pressed="'+(done?"true":"false")+'"'+(ids.length ? "" : " disabled")+'>'+
-        (done ? ids.length+"종 담김 ✓ · 빼기"
-          : ids.length+"종 전부 담기 · "+won(priceVal))+'</button>'+
+        ' aria-pressed="'+(done?"true":"false")+'"'+
+        (ids.length && !allOwned ? "" : " disabled")+'>'+
+        (allOwned ? "구매함"
+          : done ? ownedInfo.restN+"종 담김 ✓ · 빼기"
+          : ownedInfo.restN+"종 전부 담기 · "+won(priceVal))+'</button>'+
     '</div></article>';
   return {html:html, price:priceVal};
 }
@@ -3247,6 +3472,7 @@ function visible(){
 }
 function freeCardHtml(p){
   var inCart = !!cart[p.id];
+  var owned = isOwnedId(p.id);
   var meta = [];
   if(p.fix > 0) meta.push("fix "+p.fix+"종 무료 포함");
   if(p.blog) meta.push('<a href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그 글 보기 ↗</a>');
@@ -3256,9 +3482,10 @@ function freeCardHtml(p){
       esc(p.name)+' 자세히 보기">'+esc(p.name)+'</button>'+
     (meta.length ? '<div class="free-meta">'+meta.join(" · ")+'</div>' : '')+
     '</div></div>'+
-    '<div class="free-side"><span class="free-price">무료</span>'+
-    '<button type="button" class="add'+(inCart?" on":"")+'" data-add="'+p.id+'">'+
-      (inCart?"빼기":"담기")+'</button></div></article>';
+    '<div class="free-side"><span class="free-price">'+(owned && !inCart ? "구매함" : "무료")+'</span>'+
+    '<button type="button" class="add'+(inCart?" on":"")+'" data-add="'+p.id+'"'+
+      (owned && !inCart ? " disabled" : "")+'>'+
+      (owned && !inCart ? "구매함" : inCart?"빼기":"담기")+'</button></div></article>';
 }
 function placeholderHtml(p, detail){
   return '<span class="'+(detail ? "img-placeholder" : "thumb-placeholder")+'">'+
@@ -3294,15 +3521,17 @@ function renderGrid(){
   gridEl.innerHTML = list.map(function(p, idx){
     if(isFreeProduct(p)) return freeCardHtml(p);
     var inCart = !!cart[p.id];
-    var inPkg = !inCart && pkgInc[p.id];
+    var owned = isOwnedId(p.id);
+    var inPkg = !inCart && !owned && pkgInc[p.id];
     var badges = badgesHtml(p);
     if(inPkg) badges += '<span class="badge pkg">패키지에 포함·담김</span>';
     var action = p.cat==="bundle"
       ? '<span class="price free">전용 프리셋</span>'
       : priceHtml(p)+
         '<button type="button" class="add'+(inCart?" on":inPkg?" pkg":"")+'" data-add="'+p.id+'"'+
+        (owned && !inCart ? " disabled" : "")+
         (inPkg?' title="'+esc(inPkg)+'에 포함돼 있어요. 따로 담으면 중복돼요"':"")+'>'+
-        (inCart?"빼기":inPkg?"포함 ✓":"담기")+'</button>';
+        (owned && !inCart ? "구매함" : inCart?"빼기":inPkg?"포함 ✓":"담기")+'</button>';
     var thumb = p.img
       ? '<img src="'+esc(p.img)+'" alt="'+esc(p.name)+' 샘플 사진" width="320" height="240" decoding="async" loading="'+(idx<4?"eager":"lazy")+'"'+(idx<4?' fetchpriority="high"':"")+' data-thumb-img data-product-id="'+p.id+'">'
       : placeholderHtml(p, false);
@@ -3396,8 +3625,12 @@ function openDetail(id){
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">'+
       (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플사진 더 보기 ↗")+'</a>':"")+
     ((p.guideReady!==false&&guideCatalogPage(p))?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+guideCatalogPage(p)+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
+    (isOwnedId(p.id) && !inCart
+      ? '<p class="desc"><b class="now">이미 구매한 상품이에요.</b></p>' : "")+
     (p.cat==="bundle" ? "" :
-      '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
+      '<button class="order" type="button" data-add="'+p.id+'"'+
+        (isOwnedId(p.id) && !inCart ? " disabled" : "")+'>'+
+        (isOwnedId(p.id) && !inCart ? "구매함" : inCart?"장바구니에서 빼기":
         "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>');
   openOverlay("detailOv");
   if(SAMPLE_IDS[p.id]||sampleOverrideOf(p.id)) initSampleSlide(p);
@@ -3491,6 +3724,8 @@ function openSetDetail(p){
   var inCart = !!cart[p.id];
   var names = setComponentNames(p);
   var n = setComponentCount(p);
+  var ownedInfo = setOwnedInfo(p);
+  var allOwned = setAllOwned(p);
   var o = setOriginalPrice(p), eff = effSetPrice(p);
   var priceLine = eff < o
     ? '<s class="was">'+won(o)+'</s> <b class="now">'+won(eff)+'</b> ('+
@@ -3508,6 +3743,8 @@ function openSetDetail(p){
     '<p class="desc" style="margin:4px 0">세트 할인'+(n ? " · 구성 "+n+"종" : "")+
       ' · '+priceLine+'</p>'+
     (p.fix>0 ? '<p class="desc">포함 프리셋 fix '+p.fix+'종 무료 포함.</p>' : "")+
+    (ownedInfo.ownedN && !allOwned
+      ? '<p class="desc"><b class="now">이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b></p>' : "")+
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
     (names.length
       ? '<div class="set-comp"><h3>구성 상품 '+names.length+'종</h3><ul>'+
@@ -3515,7 +3752,9 @@ function openSetDetail(p){
         '</ul></div>'
       : "")+
     (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플사진 더 보기 ↗</a>':"")+
-    '<button class="order" type="button" data-add="'+p.id+'">'+(inCart?"장바구니에서 빼기":
+    '<button class="order" type="button" data-add="'+p.id+'"'+
+      (allOwned && !inCart ? " disabled" : "")+'>'+
+      (allOwned && !inCart ? "구매함" : inCart?"장바구니에서 빼기":
       "장바구니에 담기 · "+won(eff))+'</button>';
   openOverlay("detailOv");
 }
@@ -3559,6 +3798,7 @@ function hintText(){
       (info.codeWins ? codeLabel()
         : rateLabel(info.rate)+"% 할인")+
       " ("+won(info.sub)+" → "+won(info.effPrice)+")."+
+      (info.ownedN ? " 이미 구매한 "+info.ownedN+"종 제외." : "")+
       (info.scope === "special+season"
         ? " "+bundleOnlyText()+" 무료 포함." : "");
   }
@@ -3576,11 +3816,12 @@ function hintText(){
     });
     if(!pkgs.length) return null;
     var b = pkgs[0], ids = bulkPackageIds(b);
+    var ownedInfo = ownedInfoInIds(ids);
     var inN = ids.filter(function(id){ return cart[id]; }).length;
-    if(!inN || inN >= ids.length) return null;
+    if(!inN || inN + ownedInfo.ownedN >= ids.length) return null;
     var price = standalone(ids, b.rate);
     return esc(bulkPackageName(b))+" "+ids.length+"종 중 "+inN+
-      "종 담김 — 전부 담으면 "+
+      "종 담김"+(ownedInfo.ownedN ? " · 구매함 "+ownedInfo.ownedN+"종 제외 — 나머지 전부 담으면 " : " — 전부 담으면 ")+
       (codeWinsOver(b.rate, b.cats) ? codeLabel()
         : "일괄구매 "+rateLabel(b.rate)+"% 할인")+
       "("+price+")"+
@@ -3592,14 +3833,18 @@ function hintText(){
   }).forEach(function(info){ hints.push(bulkHint(info)); });
   var presetProgress = bulkProgressHint("special+season");
   if(presetProgress) hints.push(presetProgress);
-  if(t.setAll && !t.bundleAll) hints.push(t.codeSet
+  if(t.setAll && !t.bundleAll) hints.push((t.codeSet
     ? "스페셜 올인+20세트 30종 적용 · "+codeLabel()+". 포함 프리셋 fix 함께 제공."
-    : "스페셜 올인+20세트 30종 적용 · "+rateLabel(setDiscountRate())+"% 할인. 포함 프리셋 fix 함께 제공.");
-  else if(!SET_PACKAGES_PAUSED && !t.bundleAll && t.setN>=20){
+    : "스페셜 올인+20세트 30종 적용 · "+rateLabel(setDiscountRate())+"% 할인. 포함 프리셋 fix 함께 제공.")+
+    (legacySetOwnedInfo().ownedN
+      ? " 이미 구매한 "+legacySetOwnedInfo().ownedN+"종 제외." : ""));
+  else if(!SET_PACKAGES_PAUSED && !t.bundleAll &&
+          t.setN + legacySetOwnedInfo().ownedN >= 20){
     var setPrice = won(groupStandaloneTotal(SET_IDS, setDiscountAmount()));
+    var setOwnedN = legacySetOwnedInfo().ownedN;
     hints.push(codeWinsOver(setDiscountRate(), ["special","season"])
-      ? "세트 구성 30종 중 "+t.setN+"종 담김 — 30종 모두 담으면 "+codeLabel()+"("+setPrice+") 적용."
-      : "세트 구성 30종 중 "+t.setN+"종 담김 — 30종 모두 담으면 세트 "+rateLabel(setDiscountRate())+"% 할인("+setPrice+") 적용.");
+      ? "세트 구성 30종 중 "+t.setN+"종 담김"+(setOwnedN ? " · 구매함 "+setOwnedN+"종 제외 — 나머지 모두 담으면 " : " — 30종 모두 담으면 ")+codeLabel()+"("+setPrice+") 적용."
+      : "세트 구성 30종 중 "+t.setN+"종 담김"+(setOwnedN ? " · 구매함 "+setOwnedN+"종 제외 — 나머지 모두 담으면 세트 " : " — 30종 모두 담으면 세트 ")+rateLabel(setDiscountRate())+"% 할인("+setPrice+") 적용.");
   }
   (t.setDiscs || []).forEach(function(info){
     hints.push(info.codeWins
@@ -3640,7 +3885,7 @@ function upsellHtml(t){
     return p.cat === "special" || p.cat === "season"; });
   if(presetSingles.length >= 2){
     var entryPkgs = (SET_PACKAGES_PAUSED ? [] : [byId[176], byId[177]]).filter(function(p){
-      return p && isSetProduct(p) && isActiveProduct(p) && !cart[p.id]; });
+      return p && isSetProduct(p) && isActiveProduct(p) && !cart[p.id] && !setAllOwned(p); });
     if(entryPkgs.length){
       var rows = entryPkgs.map(function(pkg){
         var price = effSetPrice(pkg);
@@ -3675,7 +3920,7 @@ function upsellHtml(t){
   if(paid.length > 2) return "";
   var paidIds = paid.map(function(p){ return p.id; });
   var setCand = newSetProducts().filter(function(p){
-    if(cart[p.id]) return false;
+    if(cart[p.id] || setAllOwned(p)) return false;
     var comps = setComponentIds(p);
     if(!comps.length || comps.length > 12) return false;
     if(!comps.some(function(id){ return paidIds.indexOf(id) >= 0; })) return false;
@@ -3693,7 +3938,7 @@ function upsellHtml(t){
     : paid.some(function(p){ return p.cat === "nikon"; }) ? ["nikon"]
     : ["special","season"];
   var cand = PRODUCTS.filter(function(p){
-    return isActiveProduct(p) && !cart[p.id] && cats.indexOf(p.cat) >= 0 &&
+    return isActiveProduct(p) && !cart[p.id] && !isOwnedId(p.id) && cats.indexOf(p.cat) >= 0 &&
       !isFreeProduct(p) && !isSetProduct(p) && (Number(p.price) || 0) > 0;
   }).sort(function(a,b){
     return ((Number(b.sales2526)||0) - (Number(a.sales2526)||0)) ||
@@ -3737,16 +3982,21 @@ function renderCart(){
   var covered = {};
   function bulkGroupRow(info){
     groupRow("bulk:"+info.id,
-      info.name+" ("+info.n+"종 · "+info.scopeLabel+")", info.sub);
+      info.name+" ("+info.n+"종 · "+info.scopeLabel+")"+
+        (info.ownedN ? " · 구매함 "+info.ownedN+"종 제외" : ""), info.sub);
     info.ids.forEach(function(id){ covered[id] = true; });
-    groupItems(info.ids, "구성 "+info.n+"종 보기");
+    groupItems(info.cartIds || info.ids, "구성 "+info.n+"종 보기");
   }
   t.bulkDiscs.filter(function(i){
     return i.scope === "special+season";
   }).forEach(bulkGroupRow);
-  if(t.setAll && !t.bundleAll){ groupRow("set","스페셜 올인+20세트 30종",setSalePrice());
+  if(t.setAll && !t.bundleAll){
+    var legacyOwned = legacySetOwnedInfo();
+    groupRow("set","스페셜 올인+20세트 "+legacyOwned.restN+"종"+
+      (legacyOwned.ownedN ? " · 구매함 "+legacyOwned.ownedN+"종 제외" : ""),
+      legacySetPersonalPrice());
     SET_IDS.forEach(function(id){covered[id]=true;});
-    groupItems(SET_IDS, "세트 구성 30종 보기"); }
+    groupItems(legacyOwned.restIds, "세트 구성 "+legacyOwned.restN+"종 보기"); }
   t.bulkDiscs.filter(function(i){
     return i.scope !== "special+season";
   }).forEach(bulkGroupRow);
@@ -3762,11 +4012,14 @@ function renderCart(){
         '<button type="button" data-remove="'+p.id+'" aria-label="'+esc(p.name)+' 빼기">빼기</button></div>');
       if(isSetProduct(p)){
         var names = setComponentNames(p);
+        var compIds = setComponentIds(p);
         if(names.length)
           rowsHtml.push('<div class="setitems"><details><summary>구성 '+
             names.length+'종 보기</summary>'+
-            names.map(function(name){
-              return '<div class="item"><span class="nm">'+esc(name)+'</span></div>';
+            names.map(function(name, i){
+              return '<div class="item"><span class="nm">'+esc(name)+
+                (compIds[i] && isOwnedId(compIds[i]) ? ' <span style="color:#9fd69f">구매함·제외</span>' : '')+
+                '</span></div>';
             }).join("")+'</details></div>');
       }
     });
@@ -3888,7 +4141,7 @@ function openSlotPicker(cat){
     " 프리셋을 골라주세요. (가장 저렴한 프리셋부터 0원 적용)";
   var grid = document.getElementById("slotPickGrid");
   grid.innerHTML = PRODUCTS.filter(function(p){
-    return p.cat===cat && isActiveProduct(p) && !cart[p.id] && !isFreeProduct(p) && p.price > 0;
+    return p.cat===cat && isActiveProduct(p) && !cart[p.id] && !isOwnedId(p.id) && !isFreeProduct(p) && p.price > 0;
   }).map(function(p){
     return '<button type="button" class="slot-pick" data-slot-item="'+p.id+'">'+
       (p.img ? '<img src="'+esc(p.img)+'" alt="" loading="lazy">' : '')+
@@ -3946,7 +4199,8 @@ document.addEventListener("click", function(e){
   }
   if(e.target.closest("#slotPickLater")){ closeOverlay("slotPickOv"); return; }
   if(e.target.closest("#slotPickDone")){
-    var ids = Object.keys(slotPickSel).map(Number);
+    var ids = Object.keys(slotPickSel).map(Number)
+      .filter(function(id){ return !isOwnedId(id); });
     if(!ids.length){ toast("담을 프리셋을 골라주세요"); return; }
     ids.forEach(function(id){ cart[id]=true; if(slotFreeIds.indexOf(id)<0) slotFreeIds.push(id); });
     closeOverlay("slotPickOv");
@@ -4059,6 +4313,10 @@ function toggle(id){
   var product = byId[id];
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
      (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
+  if(!cart[id] && (isOwnedId(id) ||
+     (isSetProduct(product) && setAllOwned(product)))){
+    toast("이미 구매한 상품이에요"); return;
+  }
   var prevCodePercent = (typeof effectiveCodePercent === "function") ? effectiveCodePercent() : 0;
   var prevSlotFree = {};
   if(typeof slotEval === "function"){
@@ -4127,16 +4385,21 @@ function orderLines(){
         ? "할인코드 "+appliedCode.code+" "+
           rateLabel(displayCodePercent())+"% 할인"
         : rateLabel(info.rate)+"% 할인")+
+      (info.ownedN ? " · 이미 구매한 "+info.ownedN+"종 제외" : "")+
       " · 할인 가격 "+won(info.effPrice)+")");
     if(info.scope === "special+season")
       lines.push("- "+bundleOnlyText()+" (무료 포함)");
     info.ids.forEach(function(id){ covered[id] = true; });
   });
   if(t.setAll && !t.bundleAll){
-    lines.push("- 스페셜 프리셋 올인+20세트 30종 (정상가 "+won(setSubtotal())+" · "+
+    var legacyOwned = legacySetOwnedInfo();
+    lines.push("- 스페셜 프리셋 올인+20세트 "+legacyOwned.restN+"종 (정상가 "+
+      won(legacyOwned.restSub)+" · "+
       (t.codeSet ? "할인코드 "+appliedCode.code+" "+rateLabel(displayCodePercent())+"% 할인 세트"
-                 : rateLabel(setDiscountRate())+"% 할인 세트")+")");
-    SET_IDS.map(function(id){return byId[id];}).filter(Boolean)
+                 : rateLabel(setDiscountRate())+"% 할인 세트")+
+      (legacyOwned.ownedN ? " · 이미 구매한 "+legacyOwned.ownedN+"종 제외" : "")+")");
+    SET_IDS.forEach(function(id){ covered[id] = true; });
+    legacyOwned.restIds.map(function(id){return byId[id];}).filter(Boolean)
       .sort(function(a,b){ return PRODUCTS.indexOf(a)-PRODUCTS.indexOf(b); })
       .forEach(function(p){
         covered[p.id] = true;
@@ -4160,8 +4423,10 @@ function orderLines(){
         lines.push("- [일괄 구매자 전용] "+p.name+" — 무료 포함");
       else if(isSetProduct(p)){
         lines.push(itemLine(p, false));
-        setComponentNames(p).forEach(function(name){
-          lines.push("  · 구성: "+name);
+        var compIds = setComponentIds(p);
+        setComponentNames(p).forEach(function(name, i){
+          lines.push("  · 구성: "+name+
+            (compIds[i] && isOwnedId(compIds[i]) ? " (구매함·제외)" : ""));
         });
       }
       else lines.push(itemLine(p, false));
@@ -4204,7 +4469,9 @@ function orderText(){
   if(t.dSet)    out.push("스페셜 올인+20세트 "+rateLabel(setDiscountRate())+"% 할인: −"+won(t.dSet));
   (t.setDiscs || []).forEach(function(info){
     if(info.extra > 0)
-      out.push(info.name+" "+rateLabel(info.rate)+"% 할인: −"+won(info.extra));
+      out.push(info.name+" "+rateLabel(info.rate)+"% 할인"+
+        (info.ownedN ? " (이미 구매한 "+info.ownedN+"종 제외)" : "")+
+        ": −"+won(info.extra));
   });
   t.bulkDiscs.filter(function(i){
     return i.scope !== "special+season";
@@ -4287,7 +4554,7 @@ document.addEventListener("click", function(e){
   var upsellSet = e.target.closest("[data-upsell-set]");
   if(upsellSet){
     var sp = byId[Number(upsellSet.getAttribute("data-upsell-set"))];
-    if(sp && isSetProduct(sp) && !cart[sp.id]){
+    if(sp && isSetProduct(sp) && !cart[sp.id] && !setAllOwned(sp)){
       setComponentIds(sp).forEach(function(id){
         delete cart[id]; clearPreferredBulkForIds([id]);
       });
@@ -4300,7 +4567,7 @@ document.addEventListener("click", function(e){
   var pkgAdd = e.target.closest("[data-package-add]");
   if(pkgAdd){
     var pp = byId[Number(pkgAdd.getAttribute("data-package-add"))];
-    if(pp && isSetProduct(pp) && !cart[pp.id]){
+    if(pp && isSetProduct(pp) && !cart[pp.id] && !setAllOwned(pp)){
       cart[pp.id] = true;
       renderAll();
       toast(pp.name+" 추가 담음 · 선택한 단품은 그대로예요");
@@ -4346,13 +4613,18 @@ document.addEventListener("click", function(e){
     if(!b || !b.active) return;
     var ids = bulkPackageIds(b);
     if(!ids.length) return;
-    var done = ids.every(function(id){return cart[id];});
-    ids.forEach(function(id){ if(done) delete cart[id]; else cart[id]=true; });
+    var ownedInfo = ownedInfoInIds(ids);
+    if(!ownedInfo.restN){ toast("이미 구매한 상품이에요"); return; }
+    var done = packageComplete(ids);
+    ownedInfo.restIds.forEach(function(id){
+      if(done) delete cart[id]; else cart[id]=true;
+    });
     if(done) delete preferredBulk[b.id];
     else preferredBulk[b.id] = true;
     renderAll();
-    toast(done ? bulkPackageName(b)+" "+ids.length+"종 제외"
-               : bulkPackageName(b)+" "+ids.length+"종 전부 담음");
+    toast(done ? bulkPackageName(b)+" "+ownedInfo.restN+"종 제외"
+               : bulkPackageName(b)+" "+ownedInfo.restN+"종 전부 담음"+
+                 (ownedInfo.ownedN ? " · 구매함 "+ownedInfo.ownedN+"종 제외" : ""));
     return;
   }
   var remG = e.target.closest("[data-remove-group]");
@@ -4392,11 +4664,15 @@ document.addEventListener("click", function(e){
 document.getElementById("addSet").addEventListener("click", function(){
   if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
   if(!setAvailable()) return;
-  var done = SET_IDS.every(function(id){return cart[id];});
-  SET_IDS.forEach(function(id){ if(done) delete cart[id]; else cart[id]=true; });
+  var ownedInfo = legacySetOwnedInfo();
+  if(!ownedInfo.restN){ toast("이미 구매한 상품이에요"); return; }
+  var done = packageComplete(SET_IDS);
+  ownedInfo.restIds.forEach(function(id){
+    if(done) delete cart[id]; else cart[id]=true;
+  });
   renderAll();
-  toast(done ? "세트 30종 제외"
-    : "세트 30종 담음 · "+(totals().codeSet
+  toast(done ? "세트 "+ownedInfo.restN+"종 제외"
+    : "세트 "+ownedInfo.restN+"종 담음 · "+(totals().codeSet
         ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
         : rateLabel(setDiscountRate())+"% 할인")+" 적용");
 });
@@ -4605,6 +4881,7 @@ function submitOrder(){
   var orderRef = "SF-" + Date.now().toString(36).toUpperCase() +
     "-" + Math.random().toString(36).slice(2, 8).toUpperCase();
   payload["주문 식별번호"] = orderRef;
+  if(ownedLookupName) payload["ownedLookupName"] = ownedLookupName;
   payload["utm_source"] = attribution.utm_source || "(없음)";
   payload["utm_medium"] = attribution.utm_medium || "(없음)";
   payload["utm_content"] = attribution.utm_content || "(없음)";
@@ -4624,6 +4901,7 @@ function submitOrder(){
     items: cartIds().map(function(id){ return {id:id, quantity:1}; }),
     amount: t.total,
     discount_code: appliedCode ? appliedCode.code : null,
+    ownedLookupName: ownedLookupName || "",
     slot_free_ids: t.slotIds || [],
     slot_discount: slotCfg ? {enabled:!!slotCfg.enabled, buy:slotCfg.buy, free:slotCfg.free, target:slotCfg.target} : null,
     memo: freeOrder ? "" : document.getElementById("memo").value.trim(),
@@ -5877,6 +6155,7 @@ PRODUCTS.forEach(function(p){
 });
 renderCodeBox();
 initCodeBox();
+initOwnedBox();
 scheduleCodeExpiry();
 renderAll();
 startSaleTimer();
