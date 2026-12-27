@@ -3737,11 +3737,21 @@ function renderSlotCart(t){
         '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
         '<span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' 프리셋 더 담기</span><span class="pr">담기</span></div>';
     } else {
-      html += '<div class="slot-banner">'+label+' 진행 중 — '+need+
-        '개 더 담으면 무료 슬롯 '+slotCfg.free+'개 확정!</div>'+
-        '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
-        '<span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' 프리셋 '+need+
-        '개 골라 담기</span><span class="pr">담기</span></div>';
+      var earned = Math.floor(info.total / slotCfg.buy) * slotCfg.free;
+      if(earned > 0){
+        html += '<div class="slot-banner">'+label+' — 무료 슬롯 '+earned+'개 확정!</div>';
+        for(var si=0; si<earned; si++){
+          html += '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
+            '<span class="nm"><b>무료 슬롯 '+(si+1)+'</b> · 눌러서 프리셋 고르기</span>'+
+            '<span class="pr">0원</span></div>';
+        }
+      } else {
+        html += '<div class="slot-banner">'+label+' 진행 중 — '+need+
+          '개 더 담으면 무료 슬롯 '+slotCfg.free+'개 확정!</div>'+
+          '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
+          '<span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' 프리셋 골라 담기</span>'+
+          '<span class="pr">담기</span></div>';
+      }
     }
   });
   box.innerHTML = html;
