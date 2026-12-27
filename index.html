@@ -3370,7 +3370,7 @@ function openDetail(id){
   document.getElementById("detailSheet").innerHTML =
     '<button class="x" data-close aria-label="닫기">✕</button>'+
     (p.id===1
-      ? "<div class=\"sample-slide\" id=\"sampleSlide\"><div class=\"slide-bg\" id=\"sampleSlideBg\"></div><img class=\"img\" id=\"sampleSlideImg\" src="'+esc(p.img||"")+'" alt="'+esc(p.name)+' 샘플 사진">'+
+      ? '<div class="sample-slide" id="sampleSlide"><div class="slide-bg" id="sampleSlideBg"></div><img class="img" id="sampleSlideImg" src="'+esc(p.img||"")+'" alt="'+esc(p.name)+' 샘플 사진">'+
         '<button type="button" class="slide-btn slide-prev" id="samplePrev" aria-label="이전 사진">‹</button>'+
         '<button type="button" class="slide-btn slide-next" id="sampleNext" aria-label="다음 사진">›</button>'+
         '<div class="slide-dots" id="sampleDots"></div></div>'
