@@ -70,6 +70,7 @@
   /* 할인코드 */
   .codebox{margin:14px 0 0;background:var(--panel);border:1px solid var(--line);
     border-radius:var(--radius);padding:14px 16px}
+  .codebox[hidden]{display:none}
   .codebox.applied{background:#14240f;border-color:#3d5a2a;display:flex;flex-wrap:wrap;
     align-items:center;gap:10px}
   .code-label{display:block;font-size:14.5px;font-weight:700;margin-bottom:9px}
@@ -2002,6 +2003,7 @@ function renderCodeBox(){
   var box = document.getElementById("codeBox");
   if(!box) return;
   if(appliedCode){
+    box.hidden = false;
     /* 최소 개수 미달이면 "적용됨" 초록 표시 대신 주황 경고로 보여준다 */
     var progress = codeProgressState();
     var pending = !!(progress && !progress.itemsMet && !(effectiveCodePercent() > 0));
@@ -2053,14 +2055,24 @@ function renderCodeBox(){
         ? '<p class="code-note">'+scopeNote+
           '기존 할인(개별 할인·타임세일·세트/일괄 할인)과 중복 적용 없이 더 큰 할인 하나만 적용.</p>'
         : '');
-  } else {
+  } else if(slotDiscountApplied()){
+    /* 무료 슬롯 할인이 적용된 동안에는 코드와 중복되지 않으므로
+       상단 입력창을 숨긴다. 입력해 둔 코드는 다시 나타날 때 복원한다. */
+    var typedInput = document.getElementById("codeInput");
+    if(typedInput && box.dataset) box.dataset.savedCode = typedInput.value;
     box.className = "codebox";
+    box.innerHTML = "";
+    box.hidden = true;
+  } else {
+    box.hidden = false;
+    box.className = "codebox";
+    var savedCode = (box.dataset && box.dataset.savedCode) || "";
     box.innerHTML =
       '<form id="codeForm" novalidate>'+
       '<label class="code-label" for="codeInput">할인코드</label>'+
       '<div class="code-row">'+
       '<input id="codeInput" type="text" placeholder="할인코드 입력" autocomplete="off" '+
-        'autocapitalize="characters" spellcheck="false" />'+
+        'autocapitalize="characters" spellcheck="false" value="'+esc(savedCode)+'" />'+
       '<button type="submit" class="code-apply">적용</button></div>'+
       '<p class="code-msg" id="codeMsg" role="status" aria-live="polite"></p></form>';
   }
@@ -2725,6 +2737,18 @@ function slotEval(cov){
     }
   }
   return out;
+}
+/* 무료 슬롯 할인이 실제로 금액으로 적용됐는지. 이벤트만 켜져 있고
+   기준을 못 채웠거나(below_threshold), 일괄·세트·코드·세일이 이겨
+   슬롯이 무효면 false. 코드가 이미 적용된 상태에서는 기존 코드 표시를
+   유지해야 하므로 false를 돌려준다(입력창 숨김 판단 전용). */
+function slotDiscountApplied(t){
+  if(appliedCode) return false;
+  var ev = (t && t.slotInfo) ? t.slotInfo : null;
+  if(!ev){
+    try{ ev = slotEval(); }catch(e){ return false; }
+  }
+  return !!(ev && ev.amount > 0 && ev.appliedCats && ev.appliedCats.length);
 }
 /* 다음 무료 슬롯까지 남은 개수: (buy+free) - (total % (buy+free)) */
 function slotNeed(cat){
@@ -4045,7 +4069,7 @@ function renderCart(){
     : '<div class="item"><span class="nm" style="color:var(--dim)">담긴 프리셋 없음</span></div>';
   document.getElementById("cartHint").innerHTML = hintText();
   renderSlotCart(t);
-  renderCartCodeBox();
+  renderCartCodeBox(t);
   var rows = '<div class="r"><span>상품 합계 ('+t.n+'종)</span><span>'+won(t.sub)+'</span></div>';
   if(t.dItem)   rows += '<div class="r disc"><span>개별 할인 ('+t.itemN+'종)</span><span>−'+won(t.dItem)+'</span></div>';
   var codeRowLabel = appliedCode ? '할인코드 '+esc(appliedCode.code)+' ('+rateLabel(displayCodePercent())+'%'+
@@ -4138,11 +4162,14 @@ function renderSlotCart(t){
   });
   box.innerHTML = html;
 }
-function renderCartCodeBox(){
+function renderCartCodeBox(t){
   var box = document.getElementById("cartCodeBox");
   if(!box) return;
   if(appliedCode){
     box.innerHTML = '<div class="cart-code">할인코드 <b>'+esc(appliedCode.code)+'</b> 적용됨 ('+rateLabel(displayCodePercent())+'% 할인)</div>';
+  } else if(slotDiscountApplied(t)){
+    /* 무료 슬롯 할인 적용 중에는 장바구니 코드 입력창도 숨긴다 */
+    box.innerHTML = "";
   } else {
     box.innerHTML = '<div class="cart-code"><form id="cartCodeForm" novalidate>'+
       '<label class="code-label" for="cartCodeInput">할인코드가 있으신가요?</label>'+
@@ -4255,6 +4282,13 @@ function renderAll(){
   if((orderSending || orderDone) && orderSnapshot) cart = Object.assign({}, orderSnapshot);
   pruneCart();
   if(appliedCode) renderCodeBox();
+  else {
+    /* 무료 슬롯 적용 여부가 바뀔 때만 상단 코드 입력창을 다시 그린다.
+       매번 다시 그리면 입력해 둔 코드가 지워진다. */
+    var codeBoxEl = document.getElementById("codeBox");
+    if(codeBoxEl && !!codeBoxEl.hidden !== slotDiscountApplied())
+      renderCodeBox();
+  }
   renderSet(); renderBulk(); renderTabs(); renderGrid(); renderCartBar(); renderCart();
 }
 
