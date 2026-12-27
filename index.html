@@ -3953,7 +3953,7 @@ function toggle(id){
   var product = byId[id];
   if(!product || !isActiveProduct(product) || product.cat === "bundle" ||
      (isFreeProduct(product) && !isFreeRevealedProduct(product))) return;
-  var prevCodePercent = (typeof displayCodePercent === "function") ? displayCodePercent() : 0;
+  var prevCodePercent = (typeof effectiveCodePercent === "function") ? effectiveCodePercent() : 0;
   var prevSlotFree = {};
   if(typeof slotEval === "function"){
     var evPrev = slotEval();
@@ -3987,7 +3987,7 @@ function toggle(id){
   }
   toast(msg);
   if(cart[id]){
-    var nowCodePercent = (typeof displayCodePercent === "function") ? displayCodePercent() : 0;
+    var nowCodePercent = (typeof effectiveCodePercent === "function") ? effectiveCodePercent() : 0;
     if(appliedCode && nowCodePercent > prevCodePercent && nowCodePercent > 0)
       showDiscountPopup(rateLabel(nowCodePercent)+"% 할인 적용!", "조건을 달성해서 할인이 적용됐어요.");
     else maybeSlotPopup(prevSlotFree);
