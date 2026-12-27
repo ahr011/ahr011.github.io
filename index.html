@@ -4926,7 +4926,8 @@ function submitOrder(){
         if(res.ok && data && data.ok) return;
         var err = new Error("relay submit failed");
         err.status = res.status;
-        err.code = data && data.code;
+        err.code = data && (data.code || data.error);
+        err.data = data;
         throw err;
       });
     }).then(function(){
@@ -5050,11 +5051,45 @@ function submitOrder(){
       finishSubmit(false);
     });
   }
+  /* 이미 구매한 상품 재주문(already_owned)이나 구매 내역 제외·입금자명
+     불일치(owned_excluded)는 서버가 422로 막은 구매 불가 건이다.
+     FormSubmit 예비 경로로 넘기면 접수가 완료돼 버리므로, 예비 경로로
+     넘기지 않고 안내 문구를 보여준 뒤 제출을 멈춘다. 일반 네트워크
+     실패일 때만 예비 경로를 유지한다. */
+  function ownedBlockMessage(err){
+    if(!err || err.status !== 422) return "";
+    var code = String(err.code || "");
+    var raw = "";
+    try{ raw = JSON.stringify(err.data || {}); }catch(e){}
+    if(code === "already_owned" || raw.indexOf("already_owned") !== -1)
+      return "이미 구매하신 프리셋이 장바구니에 있어요. 해당 프리셋을 빼고 다시 시도해주세요.";
+    if(code === "owned_excluded" || raw.indexOf("owned_excluded") !== -1)
+      return "구매 내역 확인 이름과 입금자명이 일치해야 해요. 입금자명과 장바구니를 확인하고 다시 시도해주세요.";
+    return "";
+  }
+  function stopOwnedBlocked(msg){
+    clearInterval(sendingTimer);
+    orderSending = false;
+    orderSnapshot = null;
+    btn.disabled = false;
+    btn.textContent = "구매하기";
+    ["buyerEmail","depositor","memo"].forEach(function(id){
+      var el = document.getElementById(id);
+      el.disabled = false; el.readOnly = false; el.style.opacity = "";
+    });
+    if(codeInputEl){ codeInputEl.disabled = false; codeInputEl.style.opacity = ""; }
+    if(codeRemoveEl) codeRemoveEl.disabled = false;
+    err.textContent = msg;
+    err.style.display = "block";
+    toast(msg);
+  }
   function tryRelay(){
     return sendRelayOnce().then(function(){
       submitChannel = "relay";
       finishSubmit(true);
     }, function(err){
+      var blocked = ownedBlockMessage(err);
+      if(blocked){ stopOwnedBlocked(blocked); return; }
       var validationFail = err && (err.status === 400 || err.status === 422);
       if(!validationFail && relayAttempts < 2) return tryRelay();
       return tryFallback();
