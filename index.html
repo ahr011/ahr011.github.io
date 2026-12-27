@@ -4208,17 +4208,37 @@ function showDiscountPopup(title, desc){
   if(later) later.style.display="none";
   openOverlay("slotPopOv");
 }
+/* 카테고리별로 팝업으로 이미 알린 무료 슬롯 수. 기준을 처음 채우는
+   순간에만 팝업이 뜨고, 다른 카테고리를 담거나 기준을 넘긴 상태에서
+   추가로 담아도 다시 뜨지 않는다. 빼서 기준 아래로 내려가면 기록도
+   내려가, 다시 채울 때 한 번 더 뜬다. */
+var slotPopShown = {};
+function slotEarnedCount(cat){
+  var cfg = slotCfgFor(cat);
+  if(!cfg || !(cfg.buy > 0)) return 0;
+  return Math.floor(slotCatItems(cat).length / cfg.buy) * cfg.free;
+}
+function syncSlotPopShown(){
+  slotCats().forEach(function(cat){
+    var earned = slotEarnedCount(cat);
+    if(earned < (slotPopShown[cat] || 0)) slotPopShown[cat] = earned;
+  });
+}
 function maybeSlotPopup(prevFree){
-  if(!slotActive() || appliedCode) return;
+  syncSlotPopShown();
   var ev = slotEval();
   var hit = null, added = 0;
-  Object.keys(ev.categories).forEach(function(cat){
+  slotCats().forEach(function(cat){
+    var earned = slotEarnedCount(cat);
+    var shown = slotPopShown[cat] || 0;
+    if(earned <= shown) return;
+    /* 기준을 새로 넘긴 순간은 한 번만 기록한다. 코드 적용·일괄/세트
+       충돌 등으로 팝업을 못 띄운 경우에도 나중에 뒤늦게 뜨지 않는다. */
+    slotPopShown[cat] = earned;
+    if(!slotActive(cat) || appliedCode) return;
     var info = ev.categories[cat];
-    if(info.reason === "bulk_package_conflict" || info.reason === "set_conflict") return;
-    var cfg = slotCfgFor(cat); if(!cfg) return;
-    var earned = Math.floor(info.total / cfg.buy) * cfg.free;
-    var before = Math.floor(Math.max(0, info.total - 1) / cfg.buy) * cfg.free;
-    if(earned > before){ hit = cat; added = earned - before; }
+    if(info && (info.reason === "bulk_package_conflict" || info.reason === "set_conflict")) return;
+    hit = cat; added = earned - shown;
   });
   if(!hit) return;
   openOverlay("cartOv");
@@ -4284,6 +4304,9 @@ document.addEventListener("submit", function(e){
 function renderAll(){
   if((orderSending || orderDone) && orderSnapshot) cart = Object.assign({}, orderSnapshot);
   pruneCart();
+  /* 빼서 기준 아래로 내려간 카테고리는 팝업 기록도 내려, 다시 채울 때
+     한 번 더 뜬다. 담아서 기준을 넘긴 경우는 여기서 건드리지 않는다. */
+  if(typeof syncSlotPopShown === "function") syncSlotPopShown();
   if(appliedCode) renderCodeBox();
   else {
     /* 무료 슬롯 적용 여부가 바뀔 때만 상단 코드 입력창을 다시 그린다.
@@ -4410,9 +4433,11 @@ function toggle(id){
   toast(msg);
   if(cart[id]){
     var nowCodePercent = (typeof effectiveCodePercent === "function") ? effectiveCodePercent() : 0;
+    /* 코드 팝업이 떠도 슬롯 기준을 넘긴 순간은 기록해 둬야
+       나중에 다른 상품을 담을 때 뒤늦게 슬롯 팝업이 뜨지 않는다. */
+    maybeSlotPopup(prevSlotFree);
     if(appliedCode && nowCodePercent > prevCodePercent && nowCodePercent > 0)
       showDiscountPopup(rateLabel(nowCodePercent)+"% 할인 적용!", "조건을 달성해서 할인이 적용됐어요.");
-    else maybeSlotPopup(prevSlotFree);
   }
   if(document.getElementById("detailOv").classList.contains("open")) openDetail(id);
 }
