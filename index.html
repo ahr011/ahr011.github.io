@@ -461,6 +461,8 @@
   .totals .disc{color:var(--ok)}
   .totals .grand{font-size:19px;font-weight:800;border-top:1px solid var(--line);padding-top:8px;margin-top:6px}
   .hint{color:var(--amber2);font-size:13.5px;line-height:1.6;margin:8px 0}
+  .hint .bulk-add-btn{display:inline-block;margin:4px 0 2px;padding:8px 16px;border:0;border-radius:999px;background:var(--amber);color:#1a1206;font-size:13.5px;font-weight:800;cursor:pointer}
+  .hint .bulk-add-btn:active{transform:scale(.97)}
   /* 객단가 업셀: 1~2종만 담았을 때 구매 창 합계 아래 한 줄 제안 */
   .upsell{display:flex;align-items:center;gap:12px;margin:12px 0 2px;
     background:#241a08;border:1px solid #6b4d0d;border-radius:12px;padding:12px 14px}
@@ -3868,7 +3870,8 @@ function hintText(){
         : "일괄구매 "+rateLabel(b.rate)+"% 할인")+
       "("+price+")"+
       (scope === "special+season"
-        ? " + "+bundleOnlyText()+" 무료 포함" : "")+" 적용.";
+        ? " + "+bundleOnlyText()+" 무료 포함" : "")+" 적용."+
+      ' <button type="button" class="bulk-add-btn" data-bulk-add="'+esc(b.id)+'">전부 담기</button>';
   }
   t.bulkDiscs.filter(function(i){
     return i.scope === "special+season";
@@ -4662,6 +4665,24 @@ document.addEventListener("click", function(e){
       if(tb) window.scrollTo({top:Math.max(0, tb.offsetTop), behavior:"smooth"});
     }
     return; }
+  var bulkAdd = e.target.closest("[data-bulk-add]");
+  if(bulkAdd){
+    if(orderSending){ toast("접수 중입니다 · 잠시만 기다려주세요"); return; }
+    var bp = bulkPackageById(bulkAdd.getAttribute("data-bulk-add"));
+    if(!bp || !bp.active) return;
+    var bids = bulkPackageIds(bp);
+    if(!bids.length) return;
+    var bOwned = ownedInfoInIds(bids);
+    if(!bOwned.restN){ toast("이미 구매한 상품이에요"); return; }
+    /* 이미 담긴 단품은 빼지 않고, 나머지 구성만 채워 넣는다.
+       겹침·무료슬롯·코드 계산은 renderAll의 totals()가 다시 한다. */
+    bOwned.restIds.forEach(function(id){ cart[id]=true; });
+    preferredBulk[bp.id] = true;
+    renderAll();
+    toast(bulkPackageName(bp)+" "+bOwned.restN+"종 전부 담음"+
+      (bOwned.ownedN ? " · 구매함 "+bOwned.ownedN+"종 제외" : ""));
+    return;
+  }
   var bulk = e.target.closest("[data-bulk]");
   if(bulk){
     var b = bulkPackageById(bulk.getAttribute("data-bulk"));
