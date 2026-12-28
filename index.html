@@ -3442,7 +3442,7 @@ function renderTabs(){
       label += " "+countCat(c.key)+"종";
     if(typeof slotActive === "function" && slotActive(c.key)){
       var scfg = slotCfgFor(c.key);
-      label += " · "+scfg.buy+"+"+scfg.free+" 이벤트 진행중";
+      label += " · "+scfg.buy+"+"+scfg.free+" 진행중";
     }
     return '<button type="button" role="tab" aria-selected="'+(activeCat===c.key)+'" data-cat="'+c.key+'" class="'+cls.trim()+'">'+esc(label)+count+'</button>';
   }).join("");
