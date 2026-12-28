@@ -2658,6 +2658,9 @@ function slotCats(){
 function slotLabel(cat){
   return {season:"시즌",special:"스페셜",canon:"캐논",nikon:"니콘"}[cat] || cat;
 }
+function slotUnit(cat){
+  return {season:"프리셋",special:"프리셋",canon:"픽쳐스타일",nikon:"픽쳐컨트롤"}[cat] || "상품";
+}
 function slotEligibleItem(p){
   if(!p || !isActiveProduct(p)) return false;
   if(isSetProduct(p) || isFreeProduct(p)) return false;
@@ -4297,7 +4300,7 @@ function renderSlotCart(t){
       });
       for(var si=0; si<empty; si++){
         html += '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
-          '<span class="nm"><b>무료 슬롯 '+(chosen.length+si+1)+'</b> · 눌러서 프리셋 고르기</span>'+
+          '<span class="nm"><b>무료 슬롯 '+(chosen.length+si+1)+'</b> · 눌러서 '+slotUnit(cat)+' 고르기</span>'+
           '<span class="pr">0원</span></div>';
       }
     } else if(paid > 0){
@@ -4305,7 +4308,7 @@ function renderSlotCart(t){
       html += '<div class="slot-banner">'+label+' 진행 중 — '+need+
         '개 더 담으면 무료 슬롯 '+cfg.free+'개 확정!</div>'+
         '<div class="item slot-row" data-slot-pick="'+cat+'" role="button" tabindex="0">'+
-        '<span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' 프리셋 골라 담기</span>'+
+        '<span class="nm"><b>+ 무료 슬롯</b> · '+slotLabel(cat)+' '+slotUnit(cat)+' 골라 담기</span>'+
         '<span class="pr">담기</span></div>';
     }
   });
@@ -4334,11 +4337,11 @@ function openSlotPicker(cat){
   slotPickFree = empty > 0;
   var need = slotPickFree ? empty : slotNeed(cat);
   var label = slotLabel(cat);
-  document.getElementById("slotPickTitle").textContent = label+" 프리셋 담기";
+  document.getElementById("slotPickTitle").textContent = label+" "+slotUnit(cat)+" 담기";
   document.getElementById("slotPickDesc").textContent = slotPickFree
-    ? "무료 슬롯 "+empty+"칸이 비어 있어요. 무료로 받을 "+label+" 프리셋을 골라주세요. (고른 프리셋이 0원)"
+    ? "무료 슬롯 "+empty+"칸이 비어 있어요. 무료로 받을 "+label+" "+slotUnit(cat)+"을 골라주세요. (고른 상품이 0원)"
     : need+"개 더 담으면 무료 슬롯 "+slotCfgFor(cat).free+"개 확정! "+label+
-      " 프리셋을 골라주세요.";
+      " "+slotUnit(cat)+"을 골라주세요.";
   var grid = document.getElementById("slotPickGrid");
   grid.innerHTML = PRODUCTS.filter(function(p){
     return p.cat===cat && isActiveProduct(p) && !cart[p.id] && !isOwnedId(p.id) && !isFreeProduct(p) && p.price > 0;
@@ -4395,10 +4398,10 @@ function maybeSlotPopup(prevFree){
   openOverlay("cartOv");
   document.getElementById("slotPopText").textContent = slotLabel(hit)+" 무료 슬롯 "+added+"개 확정!";
   var descEl = document.getElementById("slotPopDesc");
-  if(descEl) descEl.textContent = "무료로 받을 프리셋 "+added+"종을 골라 담으세요.";
+  if(descEl) descEl.textContent = "무료로 받을 "+slotUnit(hit)+" "+added+"종을 골라 담으세요.";
   var goBtn = document.getElementById("slotPopGo");
   var need = slotNeed(hit);
-  if(goBtn) goBtn.textContent = "무료 프리셋 고르기";
+  if(goBtn) goBtn.textContent = "무료 "+slotUnit(hit)+" 고르기";
   openOverlay("slotPopOv");
   var cat = hit;
   document.getElementById("slotPopGo").onclick = function(){
@@ -5211,7 +5214,7 @@ function submitOrder(){
     discount_code: appliedCode ? appliedCode.code : null,
     ownedLookupName: ownedLookupName || "",
     slot_free_ids: t.slotSelectedIds || t.slotIds || [],
-    slot_discount: (function(){ var o={}; ["season","special"].forEach(function(c){ var cfg=slotCfgFor(c); o[c]=cfg?{enabled:!!cfg.enabled,buy:cfg.buy,free:cfg.free}:null; }); return o; })(),
+    slot_discount: (function(){ var o={}; ["season","special","canon","nikon"].forEach(function(c){ var cfg=slotCfgFor(c); o[c]=cfg?{enabled:!!cfg.enabled,buy:cfg.buy,free:cfg.free}:null; }); return o; })(),
     memo: freeOrder ? "" : document.getElementById("memo").value.trim(),
     utm: {source: attribution.utm_source || "", medium: attribution.utm_medium || "", content: attribution.utm_content || ""}
   };
