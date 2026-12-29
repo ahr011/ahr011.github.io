@@ -3559,12 +3559,18 @@ function queryTokens(q){
 function queryHasSituation(q){
   return queryTokens(q).some(function(t){ return !!situationForQuery(t); });
 }
+/* 리뉴얼 전 옛 이름 별칭 (상품 설명의 리뉴얼 전 이름 + 옛 파일명의 S4/S5 등 접두사).
+   옛 이름으로 검색해도 현재 상품이 나오게 한다. */
+var OLD_NAME_ALIASES = {"71": ["SN홍콩"], "72": ["SN여행"], "73": ["S5 스냅 토이월드", "스냅 토이월드"], "74": ["S5 야간스냅", "야간스냅"], "75": ["스냅 포토그래퍼"], "76": ["스냅 포토그래퍼"], "77": ["S5 도쿄스냅 2017", "도쿄스냅 2017"], "78": ["S5 심플베이스 6", "심플베이스6"], "79": ["S5 흑백톤-2", "흑백톤2"], "80": ["S5 뽀송뽀송 스냅", "뽀송뽀송 스냅", "뽀송뽀송벚꽃"], "81": ["S5 평온한 일상", "평온한 일상"], "82": ["S5 그린아쿠아", "그린 아쿠아"], "83": ["S5 포카리JP", "포카리jp"], "84": ["S4 비비드 파스텔", "비비드 파스텔"], "85": ["S4 JP시네마필름", "jp 시네마 필름"], "86": ["일상 스냅"], "87": ["S4 홍콩 시네마", "홍콩 시네마"], "88": ["S4 흑백톤-1", "흑백톤1"], "89": ["S4 거친여행사진", "거친 여행사진"], "90": ["S4 JP시네마톤-2", "jp시네마톤2"], "91": ["S4 JP시네마톤-1", "jp시네마1", "jp시네마톤1"], "92": ["S4 심플 베이스 5 - 리코GR", "심플 베이스 5 - 리코GR", "심플베이스5"], "93": ["S4 심플 베이스 4", "심플베이스4"], "94": ["S4 심플 베이스 3", "심플베이스3"], "95": ["S4 심플베이스 2", "심플베이스2"], "96": ["S4 심플 베이스 1", "심플베이스1"], "97": ["S4 일상스냅 필름", "일상스냅필름"], "98": ["네츄럴 시네마"], "99": ["트랜디필름"], "100": ["클리어 ver2.0", "클리어2"], "101": ["옛필름"], "102": ["블루톤 필름형"], "103": ["jp필름"], "104": ["가을시네마"], "105": ["파스텔톤"], "106": ["빈티지필름 브라운"], "107": ["클리어 필름"], "108": ["맑은날 필름형"], "109": ["네츄럴톤 그린"], "110": ["네츄럴톤"], "111": ["붉은필름"], "112": ["필름형"], "113": ["SP피부톤"], "114": ["포트레이트 스튜디오"], "115": ["토이필름 옐로우톤"], "116": ["토이필름"], "118": ["빈티지블루"], "119": ["빈티지레드"], "120": ["빈티지시티"], "121": ["비오는날"], "122": ["붉은가을"], "123": ["리코gr"], "124": ["블루톤"], "125": ["클리어"], "126": ["길거리"], "137": ["SP주간"], "138": ["SP야간"], "140": ["시네마톤"], "54": ["S7 봄 시네마 필름"], "52": ["S7 심플베이스7-일상"], "59": ["S7 캔디스냅필름"], "45": ["S8 클래식스냅"], "63": ["S6 플랫스냅필름"], "56": ["S7 오직야경"], "7": ["S4 올드 스냅 필름"], "48": ["S8 인물스냅-2 올인"], "46": ["S8 인물스냅-4 틸엔오렌지"], "42": ["S8 인스타_재팬"], "43": ["S8 하이키_재팬"], "2": ["S8 Sunfilm_800"], "44": ["S8 베이비스튜디오"], "69": ["S6 도쿄 플레인"], "67": ["S6 로모그래피 라이트그린"], "65": ["S6 로모그래피 라이트블루"], "66": ["S6 로모그래피 퍼플", "S6 로모라이트 퍼플"], "68": ["S6 로모그래피 옐로우그린"], "61": ["S6 민트 벚꽃 스냅"], "62": ["S6 스냅 흑백필름"], "70": ["S6 올드교토스냅필름"], "64": ["S6 핑크핑크 벚꽃"], "53": ["S7 교토 애니메이션"], "55": ["S7 베이직베이스0"], "57": ["S7 오직밤거리"], "60": ["S7 올드 소프트 필름"], "51": ["S7 인물스냅-1"], "49": ["S8 원클릭HDR"], "47": ["S8 인물스냅-3 여친전용"], "23": ["warm film"], "58": ["S7 썸머포켓", "썸머포켓"]};
+function normSearchText(v){ return String(v||"").toLowerCase().replace(/[^0-9a-z\uAC00-\uD7A3]+/g,""); }
 function productMatchesQuery(p, q){
   var tokens = queryTokens(q);
   if(!tokens.length) return true;
   var name = p.name.toLowerCase();
+  var hay = normSearchText(p.name) + "|" + (OLD_NAME_ALIASES[p.id]||[]).map(normSearchText).join("|");
   return tokens.every(function(t){
     if(name.indexOf(t) >= 0) return true;
+    if(hay.indexOf(normSearchText(t)) >= 0) return true;
     var ss = situationsForQuery(t);
     return ss.length > 0 && ss.every(function(s){ return s.ids.indexOf(p.id) >= 0; });
   });
@@ -3614,6 +3620,25 @@ function visible(){
   if(activeCat==="sets") return [];
   var q = query.trim().toLowerCase();
   var list = activeCat==="timesale" ? timeSaleProducts() : PRODUCTS;
+  /* 옛 이름 전체와 정확히 맞거나 이름·별칭에 그대로 들어 있으면 그 상품만 보여준다.
+     상황 단어 자체(맑은날 등)는 상황 추천을 유지한다. */
+  var strongIds = null;
+  if(q){
+    var nq = normSearchText(q);
+    var nqStem = nq.replace(/(날|때|사진|프리셋)$/, "");
+    var isSituationWord = SITUATIONS.some(function(st){
+      return [st.label].concat(st.keywords).some(function(w){
+        var nw = normSearchText(w); return nw === nq || nw === nqStem;
+      });
+    });
+    if(nq.length >= 2 && !isSituationWord){
+      var strong = PRODUCTS.filter(function(p){
+        var texts = [p.name].concat(OLD_NAME_ALIASES[p.id]||[]);
+        return texts.some(function(t){ return normSearchText(t).indexOf(nq) >= 0; });
+      });
+      if(strong.length) strongIds = strong.map(function(p){ return p.id; });
+    }
+  }
   var out = list.filter(function(p){
     if(!isActiveProduct(p)) return false;
     /* 할인 세트는 할인 패키지 탭에서만 배너로 보인다 */
@@ -3637,7 +3662,8 @@ function visible(){
       var sit = situationByKey(activeSituation);
       if(!sit || sit.ids.indexOf(p.id) < 0) return false;
     }
-    if(q && !productMatchesQuery(p, q)) return false;
+    if(strongIds && strongIds.indexOf(p.id) < 0) return false;
+    if(q && !strongIds && !productMatchesQuery(p, q)) return false;
     return true;
   });
   if(sortByPopular){
