@@ -5024,10 +5024,13 @@ document.addEventListener("error", function(e){
 }, true);
 document.getElementById("q").addEventListener("input", function(e){
   query = e.target.value;
-  if(queryHasSituation(query)){
+  /* 이름·옛 이름 검색은 카테고리와 무관하게 전체에서 찾는다.
+     현재 탭·상황 칩·장르 필터가 남아 있으면 다른 카테고리 상품이
+     이름이 맞아도 걸러져 '시네마' 검색에 JP 시네마가 안 나온다. */
+  if(query.trim()){
     activeSituation = "";
     activeGenre = "전체";
-    if(activeCat !== "all" && activeCat !== "special" && activeCat !== "season"){
+    if(activeCat !== "all"){
       activeCat = "all";
       renderAll();
       return;
