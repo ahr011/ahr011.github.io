@@ -1438,6 +1438,7 @@ var shopDataFreeProducts = []; /* 구버전 shop-data 최상위 freeProducts·
                                   payload에 freeProducts가 없을 때만
                                   그 코드의 프리셋을 골라 쓴다. */
 var pendingSavedCode = null;   /* 저장돼 있던 코드 (복호화 전까지 미적용) */
+var lastCodeError = null;      /* 직전 코드 확인 실패 사유: "expired" | "notyet" | null */
 var codeApplying = false;      /* 복호화 중 중복 제출 방지 */
 var codesLoaded = false;
 var appliedCode = null;        /* {code, percent, scope:[...], minOrderAmount,
@@ -1939,6 +1940,7 @@ function isValidCodeEntry(c, now){
    그 프리셋 하나만 남기고 나머지는 버린다. 전부 실패하면 null. */
 function decryptValidCode(raw){
   var target = normalizeCode(raw);
+  lastCodeError = null;
   if(!target) return Promise.resolve(null);
   var i = 0;
   function next(){
@@ -1946,8 +1948,13 @@ function decryptValidCode(raw){
     return decryptCodePayload(discountCodes[i++], target).then(function(payload){
       if(!payload) return next();
       var entry = codeEntryOf(payload);
-      if(!entry || normalizeCode(entry.code) !== target ||
-         !isValidCodeEntry(entry)) return next();
+      if(!entry || normalizeCode(entry.code) !== target) return next();
+      if(!isValidCodeEntry(entry)){
+        /* 코드는 맞지만 기간 밖·비활성이라 적용할 수 없다. 안내 문구용 사유만 남긴다. */
+        lastCodeError = (entry.startsAt && Date.now() < entry.startsAt) ? "notyet" : "expired";
+        return next();
+      }
+      lastCodeError = null;
       var rawFree = Array.isArray(payload.freeProducts)
         ? payload.freeProducts : null;
       if(rawFree && entry.revealFreeProductId)
@@ -1960,6 +1967,13 @@ function decryptValidCode(raw){
     });
   }
   return next();
+}
+/* 할인코드가 적용되지 않았을 때 코드 입력란 아래에 보여 줄 안내 */
+function codeFailMessage(code){
+  var c = normalizeCode(code);
+  if(lastCodeError === "expired") return c+" 코드는 사용 기간이 끝나 적용되지 않았어요.";
+  if(lastCodeError === "notyet") return c+" 코드는 아직 사용 기간이 시작되지 않았어요.";
+  return c+" 코드는 사용할 수 없어요. 철자를 확인해 주세요.";
 }
 /* 복호화에 성공한 payload를 적용 코드로 삼는다. 무료 공개 코드면
    payload 안의 freeProducts(그 코드의 프리셋 하나)로 무료 상품을
@@ -2143,7 +2157,7 @@ function initCodeBox(){
       codeApplying = false;
       if(!found){
         if(btn) btn.disabled = false;
-        setCodeMsg("사용할 수 없는 코드", true);
+        setCodeMsg(codeFailMessage(raw), true);
         return;
       }
       applyDecryptedCode(found);
@@ -2292,7 +2306,8 @@ function initOwnedBox(){
   });
 }
 /* shop-data.json을 읽은 뒤 암호문 목록을 반영하고, 저장돼 있던 코드를
-   다시 복호화해 적용한다. 복호화 실패·만료·비활성이면 조용히 해제한다.
+   다시 복호화해 적용한다. 복호화 실패·만료·비활성이면 해제하고,
+   기간 만료·비활성처럼 사유를 알 수 있으면 입력란에 그 이유를 안내한다.
    가격·목록 변화 여부를 Promise로 돌려준다. */
 function syncCodesFromShopData(data){
   discountCodes = extractCodes(data);
@@ -2312,6 +2327,10 @@ function syncCodesFromShopData(data){
       stripCodeParam();
       if(codeExpiryTimer){ clearTimeout(codeExpiryTimer); codeExpiryTimer = null; }
       renderCodeBox();
+      /* 주소 ?code=나 저장된 코드가 기간 만료·비활성이라 해제됐으면
+         무음으로 끝내지 않고 입력란 아래에 이유를 알려 준다. */
+      var msgEl = document.getElementById("codeMsg");
+      if(lastCodeError && msgEl) setCodeMsg(codeFailMessage(target), true);
     }
     return true;
   });
