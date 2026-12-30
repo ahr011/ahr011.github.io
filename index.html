@@ -1352,9 +1352,14 @@ function computeRanks(list, key){
   return ranks;
 }
 function refreshRankBadges(){
+  /* 순위 기준: 프리셋(스페셜+시즌)은 합쳐서, 캐논과 니콘은 사용자가
+     전혀 다르므로 각각 따로 매긴다(니콘 11종에 15위가 나오면 안 된다). */
   var preset = PRODUCTS.filter(function(p){ return p.cat==="special"||p.cat==="season"; });
-  var device = PRODUCTS.filter(function(p){ return p.cat==="canon"||p.cat==="nikon"; });
-  var ra = computeRanks(preset,"sales2526"), da = computeRanks(device,"sales2526");
+  var canon = PRODUCTS.filter(function(p){ return p.cat==="canon"; });
+  var nikon = PRODUCTS.filter(function(p){ return p.cat==="nikon"; });
+  var ra = computeRanks(preset,"sales2526"),
+      ca = computeRanks(canon,"sales2526"),
+      na = computeRanks(nikon,"sales2526");
   function uniqueRecent(list){
     var sorted = list.filter(function(p){ return (Number(p.recentQuantity)||0)>0; }).sort(function(a,b){
       return ((Number(b.recentQuantity)||0)-(Number(a.recentQuantity)||0)) ||
@@ -1363,10 +1368,10 @@ function refreshRankBadges(){
     });
     var r={}; sorted.forEach(function(p,i){ r[p.id]=i+1; }); return r;
   }
-  var rr = uniqueRecent(preset), dr = uniqueRecent(device);
+  var rr = uniqueRecent(preset), cr = uniqueRecent(canon), nr = uniqueRecent(nikon);
   PRODUCTS.forEach(function(p){
-    p.alltimeRank = ra[p.id] || da[p.id] || 0;
-    p.recentRank = rr[p.id] || dr[p.id] || 0;
+    p.alltimeRank = ra[p.id] || ca[p.id] || na[p.id] || 0;
+    p.recentRank = rr[p.id] || cr[p.id] || nr[p.id] || 0;
   });
 }
 function badgesHtml(p){
@@ -3667,14 +3672,16 @@ function visible(){
     return true;
   });
   if(sortByPopular){
-    /* 인기순: 프리셋(스페셜+시즌)을 먼저, 캐논 픽쳐스타일·니콘 픽쳐컨트롤은
-       그 다음, 일괄 구매자 전용 등 나머지는 맨 뒤에 배치한다.
-       각 그룹 안에서는 2025–2026 판매량(sales2526, 없으면 0) 내림차순이고,
-       판매량이 같거나 0/없음인 상품은 그룹 뒤쪽에 원래 기본 순서대로 둔다. */
+    /* 인기순: 프리셋(스페셜+시즌)을 먼저, 캐논, 니콘 순으로 그룹을 나누고
+       일괄 구매자 전용 등 나머지는 맨 뒤에 배치한다. 순위 배지와 같은
+       기준(프리셋 합산, 캐논·니콘 각각)이어야 그룹 안 순서와 배지가
+       어긋나지 않는다. 그룹 안에서는 최근 인기 순위, 동률이면 역대판매
+       순위 순이고, 순위가 없는 상품은 그룹 뒤쪽에 기본 순서대로 둔다. */
     function popularGroup(p){
       if(p.cat==="special" || p.cat==="season") return 0;
-      if(p.cat==="canon" || p.cat==="nikon") return 1;
-      return 2;
+      if(p.cat==="canon") return 1;
+      if(p.cat==="nikon") return 2;
+      return 3;
     }
     out = out.map(function(p,i){ return {p:p, i:i}; })
       .sort(function(a,b){
@@ -4206,7 +4213,7 @@ function upsellHtml(t){
         ? '할인코드 '+rateLabel(eff.rate)+'% 적용가'
         : (eff.timed ? '타임세일 ' : '')+rateLabel(eff.rate)+'% 할인')+')'
     : '';
-  var rank = RECENT_BEST20[cand.id] || RECENT_CANON_NIKON[cand.id];
+  var rank = (cand.recentRank && cand.recentRank<=10) ? cand.recentRank : 0; /* 배지와 같은 실시간 순위 기준 */
   return '<p>'+(rank ? '최근 인기 '+rank+'위 ' : '인기 상품 ')+
     '<b>'+esc(cand.name)+'</b> · '+
     won(effPrice(cand))+priceNote+'</p>'+
