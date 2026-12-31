@@ -6561,6 +6561,46 @@ document.addEventListener("visibilitychange", function(){
   if(Date.now() - lastShopDataLoadAt < 5 * 60 * 1000) return;
   refreshShopData();
 });
+
+/* 일괄 담기 딥링크: ?cat=sets&bulk=<패키지 id> 로 열면 할인 패키지
+   탭이 보이고, 그 일괄 패키지 구성품이 장바구니에 담긴 채 장바구니가
+   열린다. 이미 담긴 항목은 지우지 않고 구성품만 추가하며, 구매함
+   항목은 제외한다. cart가 id 집합이라 다시 열어도 중복으로 담기지
+   않는다. 지정한 패키지가 꺼져 있거나 기간 밖이면 같은 범위의
+   보이는 패키지 중 할인율이 가장 큰 것으로 대체한다(예: 옛
+   preset-all 링크가 현재 전종 일괄로 이어진다). */
+var bulkLinkApplied = false;
+function applyBulkLink(){
+  if(bulkLinkApplied) return;
+  var want = "";
+  try{ want = new URLSearchParams(window.location.search).get("bulk") || ""; }
+  catch(e){ return; }
+  if(!want) return;
+  bulkLinkApplied = true;
+  var visible = visibleBulkPackages();
+  var b = null;
+  visible.forEach(function(x){ if(x.id === want) b = x; });
+  if(!b){
+    var exact = bulkPackageById(want);
+    var scope = exact ? exact.scope
+      : ({"preset-all":"special+season","preset":"special+season",
+          "special-all":"special","season-all":"season",
+          "canon-all":"canon","nikon-all":"nikon"}[want] || "");
+    if(scope){
+      var pool = visible.filter(function(x){ return x.scope === scope; })
+        .sort(function(a, c){ return (c.rate - a.rate) || (a.order - c.order); });
+      b = pool[0] || null;
+    }
+  }
+  activeCat = "sets";
+  if(!b){ renderAll(); return; }
+  var ids = bulkPackageIds(b);
+  var ownedInfo = ownedInfoInIds(ids);
+  ownedInfo.restIds.forEach(function(id){ cart[id] = true; });
+  if(ownedInfo.restN) preferredBulk[b.id] = true;
+  renderAll();
+  if(ownedInfo.restN) openOverlay("cartOv");
+}
 function loadShopData(){
   lastShopDataLoadAt = Date.now();
   if(!window.fetch){
@@ -6594,10 +6634,12 @@ function loadShopData(){
     return syncCodesFromShopData(data).then(function(codeChanged){
       if(codesReadyResolve) codesReadyResolve();
       startSaleTimer();
-      if(!changed && !codeChanged) return;
-      renderAll();
-      refreshDetailIfOpen();
-      refreshCountdowns();
+      if(changed || codeChanged){
+        renderAll();
+        refreshDetailIfOpen();
+        refreshCountdowns();
+      }
+      applyBulkLink();
     });
   }).catch(function(){
     /* shop-data.json이 없거나 읽기에 실패하면 페이지 안의 값을 그대로 둔다.
@@ -6608,6 +6650,7 @@ function loadShopData(){
     if(codesReadyResolve) codesReadyResolve();
     startSaleTimer();
     renderGrid();
+    applyBulkLink();
   });
 }
 /* 페이지 안에 할인 정보가 함께 적혀 있는 경우도 그대로 반영한다 */
