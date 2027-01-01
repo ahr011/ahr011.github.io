@@ -1649,6 +1649,14 @@ function displayCodePercent(){
   if(!appliedCode) return 0;
   return effectiveCodePercent() || appliedCode.percent || 0;
 }
+/* 코드 옆 할인 표시: 더하기 코드는 최종 가격에서 추가로 깎는다는 걸
+   작은 글씨 없이 바로 보이게 적는다. */
+function codePercentLabel(){
+  var rate = rateLabel(displayCodePercent());
+  return appliedCode && appliedCode.stackable
+    ? "최종 가격 "+rate+"% 추가 할인"
+    : rate+"% 할인";
+}
 /* 단계 금액 안내는 상품 카드에 보이는 가격과 같은 기준으로 적는다.
    단계 판정은 할인 전 합계로 하지만, 안내 금액은 지금 적용 중인
    할인율로 환산해 보여줘야 카드 가격을 보고 담은 금액과 맞는다.
@@ -2184,7 +2192,7 @@ function renderCodeBox(){
           '" aria-hidden="true">'+(pending ? "!" : "✓")+'</span>'+
         '<span><span class="code-free-title">무료 프리셋 공개</span>'+
         '<span class="code-free-sub">할인코드 <b>'+esc(appliedCode.code)+'</b> 적용됨'+
-          (hasDiscount ? ' · '+rateLabel(displayCodePercent())+'% 할인' : '')+
+          (hasDiscount ? ' · '+codePercentLabel() : '')+
           ' · 전체 탭 맨 위 '+
           (freeNames.length ? esc(freeNames.join(", "))+" " : "무료 프리셋 ")+
           '담기 가능</span></span></div>';
@@ -2193,7 +2201,7 @@ function renderCodeBox(){
         '<div class="code-applied"><span class="code-check'+(pending ? " pending" : "")+
           '" aria-hidden="true">'+(pending ? "!" : "✓")+'</span>'+
         '<span>할인코드 '+(pending ? "입력됨" : "적용됨")+': <b>'+esc(appliedCode.code)+'</b> ('+
-          rateLabel(displayCodePercent())+'% 할인)</span></div>';
+          codePercentLabel()+')</span></div>';
     }
     box.innerHTML = appliedHtml+
       '<button type="button" class="code-remove" id="codeRemove">해제</button>'+
@@ -4450,7 +4458,8 @@ function renderCart(){
   renderCartCodeBox(t);
   var rows = '<div class="r"><span>상품 합계 ('+t.n+'종)</span><span>'+won(t.sub)+'</span></div>';
   if(t.dItem)   rows += '<div class="r disc"><span>개별 할인 ('+t.itemN+'종)</span><span>−'+won(t.dItem)+'</span></div>';
-  var codeRowLabel = appliedCode ? '할인코드 '+esc(appliedCode.code)+' ('+rateLabel(displayCodePercent())+'%'+
+  var codeRowLabel = appliedCode ? '할인코드 '+esc(appliedCode.code)+' ('+
+    (appliedCode.stackable ? codePercentLabel() : rateLabel(displayCodePercent())+'%')+
     (t.codeItemN ? ' · '+t.codeItemN+'종' : '')+
     (t.codeGroups.length ? ' · '+esc(t.codeGroups.join(", ")) : '')+
     (t.codeCapped ? ' · 최대 할인 금액 적용' : '')+')' : '';
@@ -4546,7 +4555,7 @@ function renderCartCodeBox(t){
   var box = document.getElementById("cartCodeBox");
   if(!box) return;
   if(appliedCode){
-    box.innerHTML = '<div class="cart-code">할인코드 <b>'+esc(appliedCode.code)+'</b> 적용됨 ('+rateLabel(displayCodePercent())+'% 할인)</div>';
+    box.innerHTML = '<div class="cart-code">할인코드 <b>'+esc(appliedCode.code)+'</b> 적용됨 ('+codePercentLabel()+')</div>';
   } else if(slotDiscountApplied(t)){
     /* 무료 슬롯 할인 적용 중에는 장바구니 코드 입력창도 숨긴다 */
     box.innerHTML = "";
