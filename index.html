@@ -1137,6 +1137,12 @@ function codeAmountForSet(p){
   if(!(pct > 0)) return 0;
   var o = setPersonalOriginal(p);
   if(!(o > 0)) return 0;
+  /* 더하기 코드는 세트 할인 위에 겹친 총 할인액을 돌려준다 */
+  if(stackableCode()){
+    var amt = setPersonalAmountOf(p);
+    var add = stackAmountFor(o, amt, null);
+    return add > 0 ? amt + add : 0;
+  }
   var off = o - Math.round(o * (100 - pct) / 100);
   return off > 0 ? off : 0;
 }
@@ -1146,7 +1152,13 @@ function codeAmountForSet(p){
 function effSetPrice(p){
   var o = setPersonalOriginal(p), amt = setPersonalAmountOf(p);
   var codeAmt = codeAmountForSet(p), disc = amt;
-  if(codeAmt > amt){
+  if(stackableCode() && codeAmt > amt){
+    /* 최대 할인 금액 상한은 더하기 추가분에만 건다 */
+    var add = codeAmt - amt;
+    if(appliedCode.maxDiscountAmount)
+      add = Math.min(add, appliedCode.maxDiscountAmount);
+    disc = amt + add;
+  } else if(codeAmt > amt){
     var alloc = codeAmt;
     if(appliedCode && appliedCode.maxDiscountAmount)
       alloc = Math.min(alloc, appliedCode.maxDiscountAmount);
@@ -1494,6 +1506,40 @@ function codeAppliesToCats(cats){
   return !!appliedCode && cats.length > 0 &&
     cats.every(function(cat){ return codeAppliesToCat(cat); });
 }
+/* 더하기 코드: 기존 할인(개별·타임세일·세트·일괄)으로 이미 깎인
+   가격에서 코드 %를 추가로 깎는다. 일괄 65% 가격에 더하기 10%면
+   정상가 기준 총 68.5% 할인이다. maxTotalDiscountPercent가 있으면
+   정상가 기준 겹친 총 할인율이 그 상한에서 멈춘다.
+   existingBuyerOnly 코드는 기존 구매 내역 조회가 구매 내역을
+   확인한 뒤에만 입력·적용할 수 있다(조회 전 입력은 거부). */
+function ownedLookupVerified(){
+  return typeof ownedLookupName !== "undefined" && !!ownedLookupName;
+}
+function codeGateBlocked(){
+  return !!(appliedCode && appliedCode.existingBuyerOnly &&
+    !ownedLookupVerified());
+}
+function stackableCode(){
+  return !!(appliedCode && appliedCode.stackable && !codeGateBlocked());
+}
+/* 정상가 sub, 이미 적용된 기존 할인 baseDisc 위에 더하기 코드가
+   추가로 깎는 금액. 적용 범위·최소 조건·총 할인율 상한을 모두 본다.
+   최대 할인 금액(maxDiscountAmount) 상한은 배분 단계에서 따로 건다. */
+function stackAmountFor(sub, baseDisc, cats){
+  if(!stackableCode() || !(sub > 0)) return 0;
+  if(cats && !codeAppliesToCats(cats)) return 0;
+  var pct = effectiveCodePercent();
+  if(!(pct > 0)) return 0;
+  baseDisc = Math.max(0, Math.min(sub, baseDisc || 0));
+  var discounted = sub - baseDisc;
+  var add = discounted - Math.round(discounted * (100 - pct) / 100);
+  var cap = appliedCode.maxTotalDiscountPercent;
+  if(cap){
+    var maxTotal = sub - Math.round(sub * (100 - cap) / 100);
+    add = Math.min(add, Math.max(0, maxTotal - baseDisc));
+  }
+  return add > 0 ? add : 0;
+}
 function codeScopeLabel(){
   var scope = codeScope();
   if(scope.indexOf("all") >= 0) return "모든 상품";
@@ -1524,6 +1570,10 @@ function codeObjectOf(c){
           minOrderAmount:parseLimit(c.minOrderAmount),
           maxDiscountAmount:parseLimit(c.maxDiscountAmount),
           minItems:parseLimit(c.minItems, true),
+          stackable:!!c.stackable,
+          existingBuyerOnly:!!c.existingBuyerOnly,
+          maxTotalDiscountPercent:c.stackable
+            ? parseLimit(c.maxTotalDiscountPercent) : null,
           tiers:parseCodeTiers(c.tiers),
           startsAt:c.startsAt || null, endsAt:c.endsAt || null};
 }
@@ -1583,7 +1633,7 @@ function codeTierMet(tr){
 /* 지금 장바구니 기준 최종 할인율. 기본 조건(최소 개수·금액)을 못
    채웠고 단계도 못 채웠으면 0(할인 없음). */
 function effectiveCodePercent(){
-  if(!appliedCode) return 0;
+  if(!appliedCode || codeGateBlocked()) return 0;
   var pct = 0;
   if(codeMinOrderMet() && codeMinItemsMet()) pct = appliedCode.percent || 0;
   (appliedCode.tiers || []).forEach(function(tr){
@@ -1735,6 +1785,12 @@ function codeLimitLabel(){
   (appliedCode.tiers || []).forEach(function(tr){
     parts.push(codeTierLabel(tr));
   });
+  if(appliedCode.stackable)
+    parts.push("기존 할인에 겹쳐 추가 적용"+
+      (appliedCode.maxTotalDiscountPercent
+        ? " · 총 할인율 최대 "+rateLabel(appliedCode.maxTotalDiscountPercent)+"%"
+        : ""));
+  if(appliedCode.existingBuyerOnly) parts.push("기존 구매자 전용");
   return parts.join(" · ");
 }
 /* 묶음에 코드 할인이 들어갈 수 있는지(범위·최소 주문 금액·최소 구매 개수) */
@@ -1789,6 +1845,16 @@ function codeDiscount(p){
   if(!codeAppliesToCat(p.cat)) return null;  /* 적용 범위 밖 상품은 할인 없음 */
   var pct = effectiveCodePercent();
   if(!(pct > 0)) return null;  /* 기본·단계 조건 모두 미달이면 적용 안 함 */
+  if(stackableCode()){
+    var sale = saleState(p);
+    var baseOff = sale ? sale.off : 0;
+    var add = stackAmountFor(p.price, baseOff, [p.cat]);
+    if(!(add > 0)) return null;
+    var totalOff = baseOff + add;
+    return {price:p.price - totalOff, off:totalOff, addOff:add,
+            baseOff:baseOff, rate:totalOff / p.price * 100,
+            source:"code", stackable:true};
+  }
   var price = Math.round(p.price * (100 - pct) / 100);
   if(price >= p.price) return null;
   return {price:price, off:p.price - price, rate:pct, source:"code"};
@@ -1802,11 +1868,13 @@ function codeAmountFor(sub, cats){
   var off = sub - Math.round(sub * (100 - pct) / 100);
   return off > 0 ? off : 0;
 }
-/* 개별 할인·타임세일과 코드 할인 중 더 큰 할인 하나만 적용한다 */
+/* 개별 할인·타임세일과 코드 할인 중 더 큰 할인 하나만 적용한다.
+   더하기 코드는 예외로 기존 할인 위에 겹친 총 할인을 돌려준다. */
 function effDiscount(p){
   var sale = saleState(p);
   if(sale) sale.source = "sale";
   var code = codeDiscount(p);
+  if(code && code.stackable) return code;
   if(sale && code) return code.off > sale.off ? code : sale;
   return code || sale;
 }
@@ -1860,7 +1928,20 @@ function codeEntryOf(entry, keyName){
     /^(true|yes|y|on)$/i.test(String(revealRaw).trim()) ||
     !!revealFreeProductId ||
     (Array.isArray(entry.freeProducts) && entry.freeProducts.length > 0);
+  var stackRaw = pickField(entry, ["stackable","stack","더하기"]);
+  var stackable = stackRaw === true || stackRaw === 1 ||
+    /^(true|yes|y|on)$/i.test(String(stackRaw).trim());
+  var buyerRaw = pickField(entry,
+    ["existingBuyerOnly","existing_buyer_only","기존구매자전용"]);
+  var existingBuyerOnly = buyerRaw === true || buyerRaw === 1 ||
+    /^(true|yes|y|on)$/i.test(String(buyerRaw).trim());
+  var maxTotalRaw = pickField(entry,
+    ["maxTotalDiscountPercent","max_total_discount_percent",
+     "겹친총할인율상한"]);
   return {code:String(code).trim(), percent:percent, active:active,
+          stackable:stackable, existingBuyerOnly:existingBuyerOnly,
+          maxTotalDiscountPercent:stackable
+            ? parseLimit(maxTotalRaw) : null,
           revealFree:revealFree,
           revealFreeProductId:revealFreeProductId,
           scope:normalizeScope(scopeRaw),
@@ -1954,6 +2035,11 @@ function decryptValidCode(raw){
         lastCodeError = (entry.startsAt && Date.now() < entry.startsAt) ? "notyet" : "expired";
         return next();
       }
+      if(entry.existingBuyerOnly && !ownedLookupVerified()){
+        /* 기존 구매자 전용 코드는 조회 확인 뒤에만 입력할 수 있다 */
+        lastCodeError = "existingbuyer";
+        return next();
+      }
       lastCodeError = null;
       var rawFree = Array.isArray(payload.freeProducts)
         ? payload.freeProducts : null;
@@ -1973,6 +2059,8 @@ function codeFailMessage(code){
   var c = normalizeCode(code);
   if(lastCodeError === "expired") return c+" 코드는 사용 기간이 끝나 적용되지 않았어요.";
   if(lastCodeError === "notyet") return c+" 코드는 아직 사용 기간이 시작되지 않았어요.";
+  if(lastCodeError === "existingbuyer")
+    return "기존 구매자 전용 코드예요. 기존 구매 내역 조회를 먼저 한 뒤 코드를 입력해 주세요.";
   return c+" 코드는 사용할 수 없어요. 철자를 확인해 주세요.";
 }
 /* 복호화에 성공한 payload를 적용 코드로 삼는다. 무료 공개 코드면
@@ -2110,7 +2198,12 @@ function renderCodeBox(){
       codeProgressHtml(progress)+
       (hasDiscount
         ? '<p class="code-note">'+scopeNote+
-          '기존 할인(개별 할인·타임세일·세트/일괄 할인)과 중복 적용 없이 더 큰 할인 하나만 적용.</p>'
+          (appliedCode.stackable
+            ? '기존 할인(개별 할인·타임세일·세트/일괄 할인)으로 이미 할인된 가격에 겹쳐 추가로 적용'+
+              (appliedCode.maxTotalDiscountPercent
+                ? ' · 겹친 총 할인율은 최대 '+rateLabel(appliedCode.maxTotalDiscountPercent)+'%까지' : '')+
+              '. 무료 슬롯 할인과는 겹치지 않음.</p>'
+            : '기존 할인(개별 할인·타임세일·세트/일괄 할인)과 중복 적용 없이 더 큰 할인 하나만 적용.</p>')
         : '');
   } else if(slotDiscountApplied()){
     /* 무료 슬롯 할인이 적용된 동안에는 코드와 중복되지 않으므로
@@ -2990,7 +3083,12 @@ function totals(){
       if(sale){ dItem+=sale.off; itemN++; }
     } else {
       var code=codeDiscount(p);
-      if(code && (!sale || code.off > sale.off)){
+      if(code && code.stackable){
+        /* 더하기: 기존 개별 할인은 그대로 두고 추가분만 코드 후보로 */
+        candidates.push({kind:"item", p:p, price:p.price, amount:code.addOff,
+                         fallback:0, stackable:true,
+                         baseOff:sale ? sale.off : 0});
+      } else if(code && (!sale || code.off > sale.off)){
         candidates.push({kind:"item", p:p, price:p.price, amount:code.off,
                          fallback:sale ? sale.off : 0});
       } else if(sale){ dItem+=sale.off; itemN++; }
@@ -3010,7 +3108,15 @@ function totals(){
                 amount:0, fallback:Math.max(0, bundleAmt - indAmt),
                 extra:Math.max(0, bundleAmt - indAmt), codeWins:false,
                 codeAlloc:0, indAmt:indAmt, bundleAmt:bundleAmt};
-    if(codeAmt > bundleAmt && codeAmt > indAmt){
+    if(stackableCode()){
+      /* 더하기: 묶음 할인(개별 할인 포함 큰 쪽) 위에 추가분만 후보로.
+         extra(묶음 추가 할인)는 지우지 않는다. */
+      var add = stackAmountFor(subTotal, Math.max(bundleAmt, indAmt), cats);
+      if(add > 0){
+        info.amount = add; info.stackable = true; info.fallback = 0;
+        candidates.push(info);
+      }
+    } else if(codeAmt > bundleAmt && codeAmt > indAmt){
       info.amount = codeAmt - indAmt;
       candidates.push(info);
     }
@@ -3054,7 +3160,11 @@ function totals(){
                 setPrice:setPersonalPriceOf(p), rate:setRateOf(p),
                 ownedN:setOwnedInfo(p).ownedN,
                 amount:0, fallback:amt, extra:amt, codeWins:false};
-    if(codeAmt > amt){
+    if(stackableCode() && codeAmt > amt){
+      info.amount = codeAmt - amt; info.stackable = true;
+      info.fallback = 0; info.baseOff = amt;
+      candidates.push(info);
+    } else if(codeAmt > amt){
       info.amount = codeAmt;
       candidates.push(info);
     }
@@ -3070,6 +3180,26 @@ function totals(){
   var codeCapped = false;
   candidates.forEach(function(c){
     var alloc = Math.min(c.amount, remainCap);
+    if(c.stackable){
+      /* 더하기 후보: 기존 할인은 그대로 살리고 추가분만 배분한다.
+         최대 할인 금액 상한은 추가분에만 걸린다. */
+      if(alloc < c.amount) codeCapped = true;
+      if(c.kind === "item" && c.baseOff > 0){ dItem += c.baseOff; itemN++; }
+      if(alloc > 0){
+        remainCap -= alloc;
+        dCode += alloc;
+        if(c.kind === "item"){
+          /* 장바구니 표시용 배분은 기존 할인까지 합친 총 할인액 */
+          codeAlloc[c.p.id] = (c.baseOff || 0) + alloc;
+          codeItemN++; codeN++;
+        } else {
+          c.codeWins = true; c.codeAlloc = alloc;
+          if(c.setId) codeAlloc[c.setId] = (c.baseOff || 0) + alloc;
+          codeGroups.push(c.label); codeN += c.n;
+        }
+      }
+      return;
+    }
     if(alloc <= c.fallback){
       /* 상한에 걸려 개별·묶음 할인보다 작아지면 그쪽 할인을 쓴다 */
       if(alloc < c.amount) codeCapped = true;
@@ -3102,7 +3232,8 @@ function totals(){
   });
   setDiscs.forEach(function(info){
     info.effPrice = info.original - info.extra -
-      (info.codeWins ? (codeAlloc[info.setId] || 0) : 0);
+      (info.codeWins ? (info.stackable ? (info.codeAlloc || 0)
+                                       : (codeAlloc[info.setId] || 0)) : 0);
   });
   var dPreset = groupDisc(bulkInfoOf("special+season")), dSet = groupDisc(gSet);
   var dSpecial = groupDisc(bulkInfoOf("special"));
@@ -3197,7 +3328,12 @@ function groupStandaloneTotal(ids, groupDiscount, ignoreCode){
      최소 구매 개수를 충족할 때만 비교에 들어가며, 최대 할인 금액 상한이
      있으면 코드 할인액이 상한까지만 반영된다. */
   var disc = Math.max(ind, groupDiscount);
-  if(!ignoreCode){
+  if(!ignoreCode && stackableCode()){
+    var add = stackAmountFor(sub, disc, cats);
+    if(appliedCode.maxDiscountAmount)
+      add = Math.min(add, appliedCode.maxDiscountAmount);
+    disc += add;
+  } else if(!ignoreCode){
     var codeAmt = codeAmountFor(sub, cats);
     if(codeAmt > groupDiscount && codeAmt > ind){
       var alloc = codeAmt - ind;
@@ -4538,7 +4674,7 @@ document.addEventListener("submit", function(e){
   codeApplying = true;
   codesReady.then(function(){ return decryptValidCode(raw); }).then(function(found){
     codeApplying = false;
-    if(!found){ if(msg){ msg.textContent="사용할 수 없는 코드"; msg.className="code-msg show error"; } return; }
+    if(!found){ if(msg){ msg.textContent=codeFailMessage(raw); msg.className="code-msg show error"; } return; }
     applyDecryptedCode(found);
     gaEvent("coupon_apply", {discount_percent: Math.max(0, Math.round(Number(displayCodePercent())||0)),
       reveal_free: appliedCode.revealFree ? 1 : 0, item_count: cartIds().length, value: totals().total});
