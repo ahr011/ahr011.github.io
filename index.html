@@ -1658,11 +1658,13 @@ function codePercentLabel(){
     : rate+"% 할인";
 }
 /* 패키지 카드 배지: 더하기 코드는 패키지 할인을 지우지 않고
-   '일괄구매 65% 할인 + 기존 구매자 할인 10% 추가'처럼 붙여 보여준다. */
+   '일괄구매 65% 할인 후 최종 가격 10% 추가 할인'처럼 붙여 보여준다.
+   '+'로 이으면 할인율을 더한 것으로 읽혀 실제보다 크게 보이므로
+   최종 가격 기준임을 배지 안에 그대로 적는다. */
 function packageTagLabel(baseLabel, baseRate, codeWins){
   if(codeWins && stackableCode())
-    return (baseRate > 0 ? baseLabel+" + " : "")+
-      "기존 구매자 할인 "+rateLabel(displayCodePercent())+"% 추가";
+    return (baseRate > 0 ? baseLabel+" 후 " : "")+
+      "최종 가격 "+rateLabel(displayCodePercent())+"% 추가 할인";
   if(codeWins)
     return "할인코드 "+rateLabel(displayCodePercent())+"% 할인";
   return baseLabel;
