@@ -72,6 +72,66 @@
   .codebox{margin:14px 0 0;background:var(--panel);border:1px solid var(--line);
     border-radius:var(--radius);padding:14px 16px}
   .codebox[hidden]{display:none}
+  /* 할인코드 접기 토글: 기본은 한 줄 버튼, 적용/오류/URL 코드/저장 코드가
+     있으면 renderCodeBox가 펼친 상태로 그린다. */
+  .codebox.collapsed{padding:6px 16px}
+  .code-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    width:100%;background:none;border:0;color:var(--amber2);font-size:14.5px;font-weight:700;
+    padding:8px 0;min-height:40px;text-align:left}
+  .code-toggle .caret{flex:none;font-size:12px;transition:transform .15s}
+  .codebox.open .code-toggle .caret{transform:rotate(180deg)}
+  .code-panel{margin-top:8px}
+  .code-panel[hidden]{display:none}
+  /* 펼친 뒤에도 토글 제목이 입력란 이름을 알려 주므로 라벨은 화면에서만 숨김 */
+  .code-panel .code-label{position:absolute;width:1px;height:1px;overflow:hidden;
+    clip:rect(0 0 0 0);white-space:nowrap;margin:0;padding:0;border:0}
+  /* 상단 신뢰 안내 한 줄 · 진행 중 이벤트 배너 (shop-data.json 연동) */
+  .trustbar{margin:12px 0 0;padding:9px 12px;border-radius:10px;background:var(--panel);
+    border:1px solid var(--line);color:var(--dim);font-size:13px;line-height:1.45;
+    text-align:center;word-break:keep-all}
+  .trustbar b{color:var(--text);font-weight:700}
+  .eventbar{display:flex;flex-direction:column;gap:8px;margin:10px 0 0}
+  .eventbar[hidden]{display:none}
+  .event-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+    background:#241a08;border:1px solid #6b4d0d;border-radius:12px;padding:11px 14px;
+    color:var(--text);font-size:14px;line-height:1.45;min-height:44px}
+  .event-item:hover{border-color:var(--amber)}
+  .event-item .ev-main{flex:1;min-width:0}
+  .event-item .ev-title{display:block;font-weight:800;color:var(--amber2);word-break:keep-all}
+  .event-item .ev-sub{display:block;margin-top:1px;color:var(--dim);font-size:12.5px;
+    font-weight:600;word-break:keep-all}
+  .event-item .ev-go{flex:none;color:var(--amber2);font-size:13px;font-weight:800;white-space:nowrap}
+  /* 카테고리 탭 상단 N+M 무료 슬롯 안내 */
+  .slot-tab-banner{margin:12px 0 0;padding:11px 14px;border-radius:12px;background:#1d1503;
+    border:1px solid #ffb02e;color:#ffd27a;font-size:14px;font-weight:700;line-height:1.5;
+    text-align:center;word-break:keep-all}
+  .slot-tab-banner[hidden]{display:none}
+  .slot-tab-banner b{color:#fff3d6}
+  .slot-tab-banner .slot-end{display:block;margin-top:2px;color:#ffb59d;font-size:13px;font-weight:600}
+  /* 상세 모달: 슬롯 자동 적용 안내 · 니콘 호환 바디 칩 · 구매 버튼 아래 보조 링크 */
+  .slot-line{margin:10px 0 2px;padding:10px 12px;border-radius:10px;background:#1d1503;
+    border:1px solid #ffb02e;color:#ffd27a;font-size:14px;font-weight:700;line-height:1.5;
+    word-break:keep-all}
+  .compat-chip{display:inline-block;margin:8px 0 0;padding:6px 11px;border-radius:999px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    font-size:12.5px;font-weight:700;line-height:1.4;word-break:keep-all}
+  .compat-chip b{color:var(--amber2)}
+  .buy-trust{margin:10px 0 0;text-align:center;color:var(--dim);font-size:13px;
+    line-height:1.5;word-break:keep-all}
+  .bloglink.sub{display:block;margin-top:6px;padding:8px 0 2px;text-align:center;
+    color:var(--dim);font-size:14px;font-weight:600;text-decoration:underline;
+    text-underline-offset:3px}
+  .bloglink.sub:hover{color:var(--amber2)}
+  /* 할인 패키지 카드: 기존 구매분 자동 차감 안내 */
+  .setdeal p.setdeal-owned-note,.sheet p.setdeal-owned-note{margin:8px 0 0;color:#bbf7d0;font-size:13.5px;font-weight:700;
+    line-height:1.5;word-break:keep-all}
+  .setdeal p.setdeal-owned-note span,.sheet p.setdeal-owned-note span{color:var(--dim);font-weight:600}
+  @media(max-width:560px){
+    .trustbar{font-size:12px;padding:8px 10px}
+    .event-item{padding:10px 12px;font-size:13.5px}
+    .event-item .ev-sub{font-size:12px}
+    .event-item .ev-go{font-size:12px}
+  }
   .codebox.applied{background:#14240f;border-color:#3d5a2a;display:flex;flex-wrap:wrap;
     align-items:center;gap:10px}
   .code-label{display:block;font-size:14.5px;font-weight:700;margin-bottom:9px}
@@ -592,6 +652,9 @@
 
 <div class="wrap">
 
+  <div class="trustbar" id="trustBar">입금 확인 후 <b>5분 내 메일 발송</b> · 가이드북 PDF 동봉</div>
+  <div class="eventbar" id="eventBar" hidden aria-label="진행 중 이벤트"></div>
+
   <section class="codebox" id="codeBox" aria-label="할인코드">
     <form id="codeForm" novalidate>
       <label class="code-label" for="codeInput">할인코드</label>
@@ -654,6 +717,8 @@
   </section>
 
   </section>
+
+  <div class="slot-tab-banner" id="slotTabBanner" hidden></div>
 
   <main class="grid" id="grid"></main>
 
@@ -2173,6 +2238,30 @@ function setCodeMsg(msg, isError){
   if(!el) return;
   el.textContent = msg || "";
   el.className = "code-msg" + (msg ? " show" : "") + (isError ? " error" : "");
+  /* 오류·안내 문구가 뜨면 할인코드 영역을 자동으로 펼쳐 보여준다 */
+  if(msg && !codeBoxOpen) applyCodeBoxOpen(true);
+}
+/* 할인코드 영역 접기/펼치기 상태. 기본(입력값·적용 코드·오류·?code= 없음)은
+   접힌 한 줄('할인코드가 있으신가요?')로 두고, 아래 경우 자동으로 펼친다.
+   ① 사용자가 토글을 누를 때 ② 주소에 ?code=가 있을 때 ③ 저장·URL 코드가
+   적용(대기) 중일 때 ④ 오류·안내 메시지가 있을 때(setCodeMsg). */
+var codeBoxOpen = false;
+function codeBoxUrlHasCode(){
+  try{ return !!new URLSearchParams(window.location.search).get("code"); }
+  catch(e){ return false; }
+}
+function applyCodeBoxOpen(open){
+  codeBoxOpen = !!open;
+  var box = document.getElementById("codeBox");
+  if(!box) return;
+  if(box.className.indexOf("applied") === -1){
+    box.classList.toggle("open", codeBoxOpen);
+    box.classList.toggle("collapsed", !codeBoxOpen);
+  }
+  var tg = document.getElementById("codeToggle");
+  if(tg) tg.setAttribute("aria-expanded", codeBoxOpen ? "true" : "false");
+  var panel = document.getElementById("codePanel");
+  if(panel) panel.hidden = !codeBoxOpen;
 }
 function renderCodeBox(){
   if(typeof renderDeliveryNotice === "function") renderDeliveryNotice();
@@ -2246,16 +2335,22 @@ function renderCodeBox(){
     box.hidden = true;
   } else {
     box.hidden = false;
-    box.className = "codebox";
     var savedCode = (box.dataset && box.dataset.savedCode) || "";
+    var open = codeBoxOpen || codeBoxUrlHasCode() || !!pendingSavedCode;
+    box.className = "codebox "+(open ? "open" : "collapsed");
     box.innerHTML =
+      '<button type="button" class="code-toggle" id="codeToggle" aria-expanded="'+
+        (open ? "true" : "false")+'" aria-controls="codePanel">'+
+        '<span>할인코드가 있으신가요?</span>'+
+        '<span class="caret" aria-hidden="true">▾</span></button>'+
+      '<div class="code-panel" id="codePanel"'+(open ? "" : " hidden")+'>'+
       '<form id="codeForm" novalidate>'+
       '<label class="code-label" for="codeInput">할인코드</label>'+
       '<div class="code-row">'+
       '<input id="codeInput" type="text" placeholder="할인코드 입력" autocomplete="off" '+
         'autocapitalize="characters" spellcheck="false" value="'+esc(savedCode)+'" />'+
       '<button type="submit" class="code-apply">적용</button></div>'+
-      '<p class="code-msg" id="codeMsg" role="status" aria-live="polite"></p></form>';
+      '<p class="code-msg" id="codeMsg" role="status" aria-live="polite"></p></form></div>';
   }
   /* 코드 만료 카운트다운이 페이지 로딩 뒤 적용돼도 1초 타이머가 돌게 한다 */
   if(typeof startSaleTimer === "function") startSaleTimer();
@@ -2323,6 +2418,7 @@ function initCodeBox(){
     if(typeof orderSending !== "undefined" && orderSending){
       toast("접수 중입니다 · 잠시만 기다려주세요"); return;
     }
+    if(e.target.closest("#codeToggle")){ applyCodeBoxOpen(!codeBoxOpen); return; }
     if(e.target.closest("#codeRemove")){
       clearAppliedCode();
       renderCodeBox();
@@ -3483,6 +3579,7 @@ function setBannerHtml(p){
         esc(p.name)+' 자세히 보기">'+esc(p.name)+'</button></h3>'+
       (p.desc ? '<p class="setdeal-desc">'+esc(p.desc)+'</p>' : "")+
       comp+
+      '<p class="setdeal-owned-note">기존 구매분 자동 차감 가능 <span>— 보유한 프리셋은 금액에서 자동 차감</span></p>'+
       (ownedInfo.ownedN && !allOwned
         ? '<p class="setdeal-comp"><b>이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b></p>' : "")+
       '<div class="setdeal-links">'+
@@ -3544,6 +3641,7 @@ function bulkBannerHtml(b){
           '11종 전체를 한 권으로 정리한 통합 가이드가 함께 발송됩니다.</p>' : '')+
       (ownedInfo.ownedN && !allOwned
         ? '<p class="setdeal-comp"><b>이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b></p>' : "")+
+      '<p class="setdeal-owned-note">기존 구매분 자동 차감 가능 <span>— 보유한 프리셋은 금액에서 자동 차감</span></p>'+
       countdownHtml("할인 패키지", b.endsAt)+
     '</div>'+
     '<div class="setdeal-side">'+
@@ -3937,9 +4035,75 @@ function placeholderHtml(p, detail){
     '<span class="ph-cat">'+esc(CAT_LABEL[p.cat] || p.cat || "프리셋")+'</span>'+
     '<span class="ph-name">'+esc(p.name)+'</span></span>';
 }
+/* ---------- 상단 진행 중 이벤트 배너 (shop-data.json 동적) ----------
+   활성 slotDiscount(니콘 3+1 등)와 시한부·고할인 할인 패키지를 읽어
+   자동 표시하고, 기간이 끝나면 다음 renderAll에서 자동으로 숨긴다.
+   활성 이벤트가 없으면 배너 자체를 숨긴다. */
+function eventItemsNow(){
+  var now = Date.now(), items = [];
+  ["special","season","canon","nikon"].forEach(function(cat){
+    if(!slotActive(cat, now)) return;
+    var cfg = slotCfgFor(cat);
+    if(!cfg) return;
+    items.push({
+      cat: cat,
+      title: slotLabel(cat)+" "+slotUnit(cat)+" "+cfg.buy+"+"+cfg.free+" 진행중",
+      sub: cfg.buy+"개 담고 "+cfg.free+"개 무료 자동 적용 · "+fmtSaleEnd(cfg.endsAt)+" 마감"
+    });
+  });
+  if(bulkPackagesData !== null){
+    var bestByScope = {};
+    visibleBulkPackages().forEach(function(b){
+      if(!b.manual && !(b.rate >= 50)) return;
+      if(!b.manual && !(b.startsAt || b.endsAt)) return;
+      var prev = bestByScope[b.scope];
+      if(!prev || b.rate > prev.rate) bestByScope[b.scope] = b;
+    });
+    ["special+season","special","season","canon","nikon"].forEach(function(scope){
+      var b = bestByScope[scope];
+      if(!b) return;
+      items.push({
+        cat: "sets",
+        title: bulkPackageName(b),
+        sub: "할인 패키지 · "+(b.endsAt ? fmtSaleEnd(b.endsAt)+" 마감" : "상시 할인")
+      });
+    });
+  }
+  return items;
+}
+function renderEventBanner(){
+  var bar = document.getElementById("eventBar");
+  if(!bar) return;
+  var items = [];
+  try{ items = eventItemsNow(); }catch(e){ items = []; }
+  if(!items.length){ bar.hidden = true; bar.innerHTML = ""; return; }
+  bar.hidden = false;
+  bar.innerHTML = items.map(function(it){
+    return '<button type="button" class="event-item" data-cat="'+esc(it.cat)+'">'+
+      '<span class="ev-main"><span class="ev-title">'+esc(it.title)+'</span>'+
+      '<span class="ev-sub">'+esc(it.sub)+'</span></span>'+
+      '<span class="ev-go">보러가기 ›</span></button>';
+  }).join("");
+}
+/* 선택한 카테고리 탭 상단의 N+M 무료 슬롯 안내. 만료·코드 적용 시 숨긴다. */
+function renderSlotTabBanner(){
+  var el = document.getElementById("slotTabBanner");
+  if(!el) return;
+  var cat = activeCat;
+  var show = (cat==="special"||cat==="season"||cat==="canon"||cat==="nikon") &&
+    slotActive(cat) && !codeBlocksSlot();
+  if(!show){ el.hidden = true; el.innerHTML = ""; return; }
+  var cfg = slotCfgFor(cat);
+  if(!cfg){ el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = '<b>'+esc(slotLabel(cat))+' '+cfg.buy+'+'+cfg.free+' 무료</b> — '+
+    cfg.buy+'개 담고 + '+cfg.free+'개 추가 선택 시 '+cfg.free+'개 무료 자동 적용'+
+    '<span class="slot-end">'+esc(fmtSaleEnd(cfg.endsAt))+' 마감</span>';
+}
 function renderGrid(){
   renderGenreChips();
   renderSituationChips();
+  renderSlotTabBanner();
   /* 세트·일괄구매 탭에서만 세트·일괄구매 배너를 보여주고,
      상품 그리드와 검색창은 숨긴다. 다른 탭에서는 반대로 한다. */
   var isSets = activeCat==="sets";
@@ -4002,6 +4166,16 @@ function guideCatalogPage(p){
   if(p.cat==="season" && p.id===180) return 73;
   return 0;
 }
+/* 니콘 픽쳐컨트롤 호환 바디 안내: shop-data 상품 설명(description)을 기준으로
+   플렉시블 컬러 픽쳐컨트롤 지원 기종을 적은 상품에만 6기종 목록을 보여주고,
+   그 밖의 Z마운트 픽쳐컨트롤은 '니콘 Z마운트 바디용'으로 표시한다. */
+function nikonCompatText(p){
+  if(!p || p.cat !== "nikon") return "";
+  var d = String(p.desc || "");
+  if(/플[랙렉]시블|flexible/i.test(d) || /z8\s*\/\s*z6iii/i.test(d))
+    return "플렉시블 컬러 픽쳐컨트롤 호환 바디 <b>Z8 · Z6III · Z50II · Zf · Z5II · Z5IIc</b>";
+  return "니콘 <b>Z마운트 바디용</b> 픽쳐컨트롤";
+}
 function openDetail(id){
   var p = byId[id]; if(!p || !isActiveProduct(p)) return;
   if(isFreeProduct(p) && !isFreeRevealedProduct(p)) return;
@@ -4042,6 +4216,22 @@ function openDetail(id){
         ? esc(bulkPackageName(presetPkg))+' 구매 시에만 무료 포함되는 전용 프리셋.'
         : '스페셜+시즌 전체 일괄 구매 시에만 무료 포함되는 전용 프리셋.')+
       ' 개별 구매 불가.</p>' : "";
+  /* 활성 slotDiscount(니콘 3+1 등)가 있는 카테고리 상품에는 자동 적용 대상을
+     구매 버튼 위에 한 줄로 알려 준다. 만료되면 slotActive가 false가 된다. */
+  var slotLine = "";
+  if(slotActive(p.cat) && slotEligibleItem(p)){
+    var scfg = slotCfgFor(p.cat);
+    if(scfg)
+      slotLine = '<p class="slot-line">'+esc(slotLabel(p.cat))+' '+scfg.buy+'+'+scfg.free+
+        ' 자동 적용 대상 ('+esc(slotLabel(p.cat))+' '+(scfg.buy+scfg.free)+'개 선택 시 '+
+        scfg.free+'개 무료)</p>';
+  }
+  var compatChip = nikonCompatText(p);
+  /* 블로그 샘플 링크는 구매 버튼 아래 보조 링크로 내리고 새 탭 열기 보장 */
+  var blogLink = p.blog
+    ? '<a class="bloglink sub" href="'+esc(p.blog)+'" target="_blank" rel="noopener noreferrer">'+
+      (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플사진 더 보기 ↗")+'</a>'
+    : "";
   document.getElementById("detailSheet").innerHTML =
     '<button class="x" data-close aria-label="닫기">✕</button>'+
     ((SAMPLE_IDS[p.id]||sampleOverrideOf(p.id))
@@ -4055,6 +4245,7 @@ function openDetail(id){
       : placeholderHtml(p, true))+
     '<h2>'+esc(p.name)+'</h2>'+
     (badgesHtml(p) ? '<div class="detail-badges">'+badgesHtml(p)+'</div>' : "")+
+    (compatChip ? '<div><span class="compat-chip">'+compatChip+'</span></div>' : "")+
     '<p class="desc" style="margin:4px 0">'+esc(CAT_LABEL[p.cat] || p.cat || "")+
       (isFreeProduct(p) ? ' · <b class="now">무료</b>' : p.cat==="bundle" ? "" : (eff
         ? ' · <s class="was">'+won(p.price)+'</s> <b class="now">'+won(eff.price)+'</b> ('+
@@ -4067,16 +4258,17 @@ function openDetail(id){
       ? '<p class="desc"><b class="now">담은 패키지('+esc(cartPackageIncludes()[p.id])+
         ')에 포함돼 있어요.</b> 따로 담으면 중복돼요.</p>' : "")+
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
-    (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">'+
-      (isFreeProduct(p) ? "블로그 글 보기 ↗" : "블로그에서 샘플사진 더 보기 ↗")+'</a>':"")+
     ((p.guideReady!==false&&guideCatalogPage(p))?'<a class="bloglink" href="https://ahr011.github.io/guide.html#page='+guideCatalogPage(p)+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
     (isOwnedId(p.id) && !inCart
       ? '<p class="desc"><b class="now">이미 구매한 상품이에요.</b></p>' : "")+
+    slotLine+
     (p.cat==="bundle" ? "" :
       '<button class="order" type="button" data-add="'+p.id+'"'+
         (isOwnedId(p.id) && !inCart ? " disabled" : "")+'>'+
         (isOwnedId(p.id) && !inCart ? "구매함" : inCart?"장바구니에서 빼기":
-        "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>');
+        "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>')+
+    '<p class="buy-trust">입금 확인 후 5분 내 메일 발송 · 가이드북 PDF 동봉</p>'+
+    blogLink;
   openOverlay("detailOv");
   if(SAMPLE_IDS[p.id]||sampleOverrideOf(p.id)) initSampleSlide(p);
 }
@@ -4196,11 +4388,13 @@ function openSetDetail(p){
         names.map(function(name){ return '<li>'+esc(name)+'</li>'; }).join("")+
         '</ul></div>'
       : "")+
-    (p.blog?'<a class="bloglink" href="'+esc(p.blog)+'" target="_blank" rel="noopener">블로그에서 샘플사진 더 보기 ↗</a>':"")+
+    '<p class="setdeal-owned-note" style="margin:10px 0 0">기존 구매분 자동 차감 가능 <span>— 보유한 프리셋은 금액에서 자동 차감</span></p>'+
     '<button class="order" type="button" data-add="'+p.id+'"'+
       (allOwned && !inCart ? " disabled" : "")+'>'+
       (allOwned && !inCart ? "구매함" : inCart?"장바구니에서 빼기":
-      "장바구니에 담기 · "+won(eff))+'</button>';
+      "장바구니에 담기 · "+won(eff))+'</button>'+
+    '<p class="buy-trust">입금 확인 후 5분 내 메일 발송 · 가이드북 PDF 동봉</p>'+
+    (p.blog?'<a class="bloglink sub" href="'+esc(p.blog)+'" target="_blank" rel="noopener noreferrer">블로그에서 샘플사진 더 보기 ↗</a>':"");
   openOverlay("detailOv");
 }
 
@@ -4729,6 +4923,7 @@ function renderAll(){
       renderCodeBox();
   }
   renderSet(); renderBulk(); renderTabs(); renderGrid(); renderCartBar(); renderCart();
+  if(typeof renderEventBanner === "function") renderEventBanner();
   if(typeof renderSlotListBar === "function") renderSlotListBar();
 }
 
@@ -6651,6 +6846,7 @@ function saleSignature(){
     "|"+effectiveBulkPackages().map(function(b){
       return b.active && bulkInPeriod(b, now) ? "1" : "0";
     }).join("")+
+    "|"+slotCats().map(function(c){ return slotActive(c, now) ? "1" : "0"; }).join("")+
     "|"+(appliedCode && appliedCode.endsAt && now < appliedCode.endsAt ? "1" : "0");
 }
 function hasFutureSaleBoundary(){
@@ -6664,6 +6860,11 @@ function hasFutureSaleBoundary(){
        effectiveBulkPackages().some(function(b){
          return b.active && ((b.endsAt && b.endsAt > now) ||
                              (b.startsAt && b.startsAt > now));
+       }) ||
+       slotCats().some(function(c){
+         var cfg = slotCfgFor(c);
+         return !!(cfg && cfg.enabled && cfg.valid &&
+           ((cfg.endsAt && cfg.endsAt > now) || (cfg.startsAt && cfg.startsAt > now)));
        });
 }
 function refreshCountdowns(){
