@@ -506,9 +506,16 @@
   .sheet .img-placeholder{border:1px solid var(--line);border-radius:12px;margin-bottom:14px;padding:22px}
   .sheet .img-placeholder .ph-name{font-size:clamp(26px,6vw,38px)}
   .desc{color:var(--dim);font-size:14.5px;line-height:1.75;white-space:pre-line;margin:10px 0}
-  .guide-note{color:var(--text);font-size:15.5px;font-weight:600;line-height:1.65;
-    background:#241a08;border:1px solid var(--amber);border-radius:12px;
-    padding:12px 14px;margin:12px 0;word-break:keep-all}
+  .guide-note{color:var(--dim);font-size:13px;font-weight:600;line-height:1.55;
+    background:#1c160c;border:1px solid #4a3a18;border-radius:10px;
+    padding:8px 11px;margin:10px 0;word-break:keep-all}
+  .detail-head{display:flex;align-items:flex-start;gap:12px}
+  .detail-head-main{flex:1;min-width:0}
+  .detail-add{flex:none;background:var(--amber);color:#241703;border:0;border-radius:12px;
+    padding:14px 16px;min-height:52px;font-size:15.5px;font-weight:900;white-space:nowrap;
+    box-shadow:0 4px 18px rgba(245,158,11,.35);cursor:pointer}
+  .detail-add:disabled{background:var(--panel2);color:var(--dim);box-shadow:none;cursor:default}
+  @media(max-width:420px){.detail-add{padding:12px 12px;font-size:14.5px}}
   .guide-note b{color:var(--amber2);font-weight:900}
   .bloglink{color:var(--amber2);font-size:17px;font-weight:800;display:block;padding:10px 0}
   .items{margin:12px 0;border-top:1px solid var(--line)}
@@ -700,12 +707,12 @@
 <body>
 
 <div class="notice">
-  <a id="discountNotice" href="https://blog.naver.com/ahr011/224527047547" target="_blank" rel="noopener">전 프리셋·캐논·니콘 가이드북 동봉 · 일괄구매 시 p.113 심화 가이드 ↗</a><a href="https://ahr011.github.io/guide.html" target="_blank" rel="noopener">모든 프리셋 자세한 설명 보기 ↗</a>
+  <a id="discountNotice" href="https://blog.naver.com/ahr011/224527047547" target="_blank" rel="noopener">전 프리셋·캐논·니콘 가이드북 포함 · 일괄구매 시 p.113 심화 가이드 ↗</a><a href="https://ahr011.github.io/guide.html" target="_blank" rel="noopener">모든 프리셋 자세한 설명 보기 ↗</a>
 </div>
 
 <div class="wrap">
 
-  <div class="trustbar" id="trustBar">입금 확인 후 <b>5분 내 메일 발송</b> · 가이드북 PDF 동봉</div>
+  <div class="trustbar" id="trustBar">입금 확인 후 <b>5분 내 메일 발송</b> · 가이드북 PDF 포함</div>
   <div class="eventbar" id="eventBar" hidden aria-label="진행 중 이벤트"></div>
 
   <section class="codebox mergebox" id="mergeBox" aria-label="기존 구매 내역 조회와 할인코드 적용">
@@ -1529,7 +1536,7 @@ function badgesHtml(p){
   else if(eff)
     b += '<span class="badge sale'+dealTierClass(eff.rate)+'">'+(eff.timed ? "타임세일 " : "")+rateLabel(eff.rate)+'% 할인</span>';
   if(p.cat==="bundle") b += '<span class="badge free">일괄 구매 시 무료</span>';
-  if(p.guideReady!==false && (p.cat==="special" || p.cat==="season" || p.cat==="canon" || p.cat==="nikon")) b += '<span class="badge">가이드북 동봉</span>';
+  if(p.guideReady!==false && (p.cat==="special" || p.cat==="season" || p.cat==="canon" || p.cat==="nikon")) b += '<span class="badge">가이드북 포함</span>';
   if(p.renewed) b += '<span class="badge re">리뉴얼</span>';
   if(p.fix>0) b += '<span class="badge">fix '+p.fix+'종 무료</span>';
   return b;
@@ -3732,13 +3739,13 @@ function bulkBannerHtml(b){
         ? '<p class="setdeal-desc" style="font-size:16px"><b>마스터 가이드북(p.568) 발송</b> — '+
           '147종 전 프리셋을 한 권으로 정리한 일괄 구매자 전용 p.568 마스터 가이드북이 함께 발송됩니다.</p>'
         : b.scope==="special"
-        ? '<p class="setdeal-desc"><b>스페셜 프리셋 전용 가이드북 동봉</b> — '+
+        ? '<p class="setdeal-desc"><b>스페셜 프리셋 전용 가이드북 포함</b> — '+
           '심화 가이드(p.113, 스페셜 fix 27종 가이드 포함)이 함께 발송됩니다.</p>'
         : b.scope==="canon"
-        ? '<p class="setdeal-desc" style="font-size:16px"><b>캐논 픽쳐스타일 13종 통합 가이드(p.36) 동봉</b> — '+
+        ? '<p class="setdeal-desc" style="font-size:16px"><b>캐논 픽쳐스타일 13종 통합 가이드(p.36) 포함</b> — '+
           '13종 전체를 한 권으로 정리한 통합 가이드가 함께 발송됩니다.</p>'
         : b.scope==="nikon"
-        ? '<p class="setdeal-desc" style="font-size:16px"><b>니콘 픽쳐컨트롤 11종 통합 가이드(p.31) 동봉</b> — '+
+        ? '<p class="setdeal-desc" style="font-size:16px"><b>니콘 픽쳐컨트롤 11종 통합 가이드(p.31) 포함</b> — '+
           '11종 전체를 한 권으로 정리한 통합 가이드가 함께 발송됩니다.</p>' : '')+
       (ownedInfo.ownedN && !allOwned
         ? '<p class="setdeal-comp"><b>이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b></p>' : "")+
@@ -4314,19 +4321,19 @@ function openDetail(id){
   var inCart = !!cart[p.id];
   var eff = effDiscount(p);
   var fixLine = p.fix>0 ? '<p class="desc">파생 버전 fix '+p.fix+'종 무료 포함.</p>' : "";
-  /* 가이드북 동봉 안내: 스페셜 전체 + 시즌 131종 전종(2026-12-24 완주) */
+  /* 가이드북 포함 안내: 스페셜 전체 + 시즌 131종 전종(2026-12-24 완주) */
   var guideLine = p.guideReady===false ? "" : p.cat==="special"
-    ? '<p class="guide-note"><b>스페셜 프리셋 전용 가이드북 동봉</b> — '+
-      '01_공통_사용설명서 + 사용 가이드가 함께 발송됩니다.</p>'
+    ? '<p class="guide-note"><b>스페셜 프리셋 전용 가이드북 포함</b> — '+
+      '공통 사용설명서 + 프리셋 사용 가이드 함께 발송</p>'
     : p.cat==="season"
-    ? '<p class="guide-note"><b>가이드북 동봉</b> — '+
-      '01_공통_사용설명서 + 사용 가이드가 함께 발송됩니다.</p>'
+    ? '<p class="guide-note"><b>가이드북 포함</b> — '+
+      '공통 사용설명서 + 프리셋 사용 가이드 함께 발송</p>'
     : p.cat==="canon"
-    ? '<p class="guide-note"><b>가이드북 동봉</b> — '+
-      '캐논 픽쳐스타일 적용법 + 이 픽쳐스타일 심화 가이드가 함께 발송됩니다.</p>'
+    ? '<p class="guide-note"><b>가이드북 포함</b> — '+
+      '캐논 픽쳐스타일 적용법 + 이 픽쳐스타일 심화 가이드 함께 발송</p>'
     : p.cat==="nikon"
-    ? '<p class="guide-note"><b>가이드북 동봉</b> — '+
-      '니콘 픽쳐컨트롤 적용법 + 이 픽쳐컨트롤 심화 가이드가 함께 발송됩니다.</p>' : "";
+    ? '<p class="guide-note"><b>가이드북 포함</b> — '+
+      '니콘 픽쳐컨트롤 적용법 + 이 픽쳐컨트롤 심화 가이드 함께 발송</p>' : "";
   var presetPkg = visibleBulkPackages().filter(function(b){
     return b.scope === "special+season";
   })[0];
@@ -4362,7 +4369,7 @@ function openDetail(id){
       : p.img
       ? '<img class="img" src="'+esc(p.img)+'" alt="'+esc(p.name)+' 샘플 사진" width="320" height="240" decoding="async" data-thumb-img data-product-id="'+p.id+'">'
       : placeholderHtml(p, true))+
-    '<h2>'+esc(p.name)+'</h2>'+
+    '<div class="detail-head"><div class="detail-head-main"><h2>'+esc(p.name)+'</h2>'+
     (badgesHtml(p) ? '<div class="detail-badges">'+badgesHtml(p)+'</div>' : "")+
     (compatChip ? '<div><span class="compat-chip">'+compatChip+'</span></div>' : "")+
     '<p class="desc" style="margin:4px 0">'+esc(CAT_LABEL[p.cat] || p.cat || "")+
@@ -4370,7 +4377,12 @@ function openDetail(id){
         ? ' · <s class="was">'+won(p.price)+'</s> <b class="now">'+won(eff.price)+'</b> ('+
           (eff.source==="code" ? "할인코드 "+esc(appliedCode.code)+" " : "")+
           rateLabel(eff.rate)+'% 할인)'
-        : " · "+won(p.price)))+(p.renewed?" · 리뉴얼":"")+'</p>'+
+        : " · "+won(p.price)))+(p.renewed?" · 리뉴얼":"")+'</p></div>'+
+    (p.cat==="bundle" ? "" :
+      '<button class="detail-add" type="button" data-add="'+p.id+'"'+
+        (isOwnedId(p.id) && !inCart ? " disabled" : "")+'>'+
+        (isOwnedId(p.id) && !inCart ? "구매함" : inCart?"빼기":
+        "장바구니에 담기")+'</button>')+'</div>'+
     saleTimerHtml(p)+
     bundleLine+fixLine+guideLine+
     (!inCart && cartPackageIncludes()[p.id]
@@ -4381,12 +4393,7 @@ function openDetail(id){
     (isOwnedId(p.id) && !inCart
       ? '<p class="desc"><b class="now">이미 구매한 상품이에요.</b></p>' : "")+
     slotLine+
-    (p.cat==="bundle" ? "" :
-      '<button class="order" type="button" data-add="'+p.id+'"'+
-        (isOwnedId(p.id) && !inCart ? " disabled" : "")+'>'+
-        (isOwnedId(p.id) && !inCart ? "구매함" : inCart?"장바구니에서 빼기":
-        "장바구니에 담기 · "+(isFreeProduct(p) ? "무료" : won(effPrice(p))))+'</button>')+
-    '<p class="buy-trust">입금 확인 후 5분 내 메일 발송 · 가이드북 PDF 동봉</p>'+
+    '<p class="buy-trust">입금 확인 후 5분 내 메일 발송 · 가이드북 PDF 포함</p>'+
     blogLink;
   openOverlay("detailOv");
   if(SAMPLE_IDS[p.id]||sampleOverrideOf(p.id)) initSampleSlide(p);
@@ -4494,10 +4501,13 @@ function openSetDetail(p){
     (p.img
       ? '<img class="img" src="'+esc(p.img)+'" alt="'+esc(p.name)+' 샘플 사진" width="320" height="240" decoding="async" data-thumb-img data-product-id="'+p.id+'">'
       : placeholderHtml(p, true))+
-    '<h2>'+esc(p.name)+'</h2>'+
+    '<div class="detail-head"><div class="detail-head-main"><h2>'+esc(p.name)+'</h2>'+
     (badgesHtml(p) ? '<div class="detail-badges">'+badgesHtml(p)+'</div>' : "")+
     '<p class="desc" style="margin:4px 0">세트 할인'+(n ? " · 구성 "+n+"종" : "")+
-      ' · '+priceLine+'</p>'+
+      ' · '+priceLine+'</p></div>'+
+    '<button class="detail-add" type="button" data-add="'+p.id+'"'+
+      (allOwned && !inCart ? " disabled" : "")+'>'+
+      (allOwned && !inCart ? "구매함" : inCart?"빼기":"장바구니에 담기")+'</button></div>'+
     (p.fix>0 ? '<p class="desc">포함 프리셋 fix '+p.fix+'종 무료 포함.</p>' : "")+
     (ownedInfo.ownedN && !allOwned
       ? '<p class="desc"><b class="now">이미 구매한 '+ownedInfo.ownedN+'종 제외 · 할인 비율 적용</b></p>' : "")+
@@ -4508,11 +4518,7 @@ function openSetDetail(p){
         '</ul></div>'
       : "")+
     '<p class="setdeal-owned-note" style="margin:10px 0 0">기존 구매분 자동 차감 가능 <span>— 보유한 프리셋은 금액에서 자동 차감</span></p>'+
-    '<button class="order" type="button" data-add="'+p.id+'"'+
-      (allOwned && !inCart ? " disabled" : "")+'>'+
-      (allOwned && !inCart ? "구매함" : inCart?"장바구니에서 빼기":
-      "장바구니에 담기 · "+won(eff))+'</button>'+
-    '<p class="buy-trust">입금 확인 후 5분 내 메일 발송 · 가이드북 PDF 동봉</p>'+
+    '<p class="buy-trust">입금 확인 후 5분 내 메일 발송 · 가이드북 PDF 포함</p>'+
     (p.blog?'<a class="bloglink sub" href="'+esc(p.blog)+'" target="_blank" rel="noopener noreferrer">블로그에서 샘플사진 더 보기 ↗</a>':"");
   openOverlay("detailOv");
 }
