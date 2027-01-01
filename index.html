@@ -151,7 +151,8 @@
   .code-row input:focus{outline:2px solid var(--amber);outline-offset:1px}
   .code-apply{background:var(--amber);color:#241703;border:0;border-radius:10px;
     padding:11px 22px;min-height:46px;font-size:15px;font-weight:800;white-space:nowrap}
-  .code-msg{display:none;margin:9px 0 0;font-size:13.5px;color:var(--dim)}
+  .code-msg{display:none;margin:9px 0 0;font-size:13.5px;color:var(--dim);
+    word-break:keep-all;overflow-wrap:break-word}
   .code-msg.show{display:block}
   .code-msg.error{color:#ff9c8a;font-weight:700}
   .code-applied{display:flex;align-items:center;gap:9px;font-size:15.5px;flex:1;min-width:220px}
@@ -675,6 +676,8 @@
     .mergebox{padding:2px 12px}
     .mergebox.open{padding-bottom:12px}
     .merge-toggle{min-height:36px;padding:6px 0;font-size:13.5px}
+    /* 기존 구매 내역 조회: 이름·메일은 한 줄, 확인 버튼은 아래 줄 전체 너비 */
+    #ownedForm .code-row button{flex:1 0 100%;width:100%}
     .toolbar{margin-top:8px;padding:8px 0}
     .tabs{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;
       -webkit-overflow-scrolling:touch;padding-bottom:2px}
@@ -2292,6 +2295,13 @@ function setCodeMsg(msg, isError){
 var codeBoxOpen = false;
 var mergePanel = null; /* null | "owned" | "code" */
 var codeAutoOpenedFor = null;
+/* 접힌 상태에서도 적용된 코드가 있는지 한눈에 보이게 토글 제목에 표시한다. */
+function codeToggleText(){
+  if(!appliedCode) return "할인코드 적용";
+  var prog = codeProgressState();
+  var pending = !!(prog && !prog.itemsMet && !(effectiveCodePercent() > 0));
+  return pending ? "할인코드 적용 대기" : "할인코드 적용 ✓";
+}
 function syncMergeHead(){
   var ownedToggle = document.getElementById("ownedToggle");
   var codeToggle = document.getElementById("codeToggle");
@@ -2300,8 +2310,10 @@ function syncMergeHead(){
   var mergeBox = document.getElementById("mergeBox");
   if(ownedToggle)
     ownedToggle.setAttribute("aria-expanded", mergePanel === "owned" ? "true" : "false");
-  if(codeToggle)
+  if(codeToggle){
     codeToggle.setAttribute("aria-expanded", mergePanel === "code" ? "true" : "false");
+    codeToggle.textContent = codeToggleText();
+  }
   if(ownedForm) ownedForm.hidden = mergePanel !== "owned";
   if(codePanel) codePanel.hidden = mergePanel !== "code";
   if(mergeBox) mergeBox.classList.toggle("open", !!mergePanel);
@@ -2685,6 +2697,14 @@ var sortByPopular = true; // 인기순 토글 (기본 켜짐, 2025–2026 판매
 function won(n){ return n.toLocaleString("ko-KR")+"원"; }
 function esc(s){ return String(s||"").replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+/* 카드 제목에서 kodak_portra_noguchi 같은 긴 영문 이름이 한 글자만
+   다음 줄로 떨어지지 않게 밑줄 뒤(뒤 조각이 3글자 이상일 때) 줄바꿈 기회를 준다. */
+function nameHtml(s){
+  return String(s||"").split(/(_[^\s_]+)/).map(function(t){
+    if(t.charAt(0) === "_" && t.length >= 4) return "_<wbr>"+esc(t.slice(1));
+    return esc(t);
+  }).join("");
+}
 function idsIn(cat){
   return PRODUCTS.filter(function(p){
     return p.cat===cat && isActiveProduct(p) && !isFreeProduct(p);
@@ -3823,6 +3843,23 @@ function packageCount(){
   return (setAvailable() ? 1 : 0) + newSetProducts().length +
     visibleBulkPackages().length;
 }
+var tabsAutoScrolled = false;
+/* 모바일에서 탭이 가로 스크롤될 때 선택된 탭이 화면 안에 보이도록
+   탭 줄만 가로로 스크롤한다(창 세로 스크롤 없음). */
+function revealActiveTab(){
+  var tabs = document.getElementById("tabs");
+  if(!tabs) return;
+  var btn = tabs.querySelector("button.on");
+  if(!btn || tabs.scrollWidth <= tabs.clientWidth + 1) return;
+  var tr = tabs.getBoundingClientRect(), br = btn.getBoundingClientRect();
+  var left = tabs.scrollLeft + (br.left - tr.left) -
+    (tabs.clientWidth - br.width) / 2;
+  left = Math.max(0, Math.min(left, tabs.scrollWidth - tabs.clientWidth));
+  try{
+    tabs.scrollTo({left:left, behavior: tabsAutoScrolled ? "smooth" : "auto"});
+  }catch(err){ tabs.scrollLeft = left; }
+  tabsAutoScrolled = true;
+}
 function renderTabs(){
   var saleN = timeSaleProducts().length;
   var pkgN = packageCount();
@@ -3854,6 +3891,7 @@ function renderTabs(){
     }
     return '<button type="button" role="tab" aria-selected="'+(activeCat===c.key)+'" data-cat="'+c.key+'" class="'+cls.trim()+'">'+esc(label)+count+'</button>';
   }).join("");
+  revealActiveTab();
 }
 
 /* ===== 목업: 상황별 추천 색인 (피클 선택 도감 색인, 일괄전용 제외) ===== */
@@ -4229,7 +4267,7 @@ function renderGrid(){
       esc(p.name)+' 자세히 보기">'+thumb+
       (badges?'<span class="badges">'+badges+'</span>':"")+'</button>';
     return '<article class="card'+(inCart?" incart":inPkg?" inpkg":"")+'">'+head+
-      '<div class="meta"><div class="name">'+esc(p.name)+'</div>'+saleTimerHtml(p)+
+      '<div class="meta"><div class="name">'+nameHtml(p.name)+'</div>'+saleTimerHtml(p)+
       '<div class="row">'+action+'</div></div></article>';
   }).join("");
 }
