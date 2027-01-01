@@ -1657,6 +1657,24 @@ function codePercentLabel(){
     ? "최종 가격 "+rate+"% 추가 할인"
     : rate+"% 할인";
 }
+/* 패키지 카드 배지: 더하기 코드는 패키지 할인을 지우지 않고
+   '일괄구매 65% 할인 + 기존 구매자 할인 10% 추가'처럼 붙여 보여준다. */
+function packageTagLabel(baseLabel, baseRate, codeWins){
+  if(codeWins && stackableCode())
+    return (baseRate > 0 ? baseLabel+" + " : "")+
+      "기존 구매자 할인 "+rateLabel(displayCodePercent())+"% 추가";
+  if(codeWins)
+    return "할인코드 "+rateLabel(displayCodePercent())+"% 할인";
+  return baseLabel;
+}
+function packageTagRate(baseRate, codeWins){
+  if(codeWins && stackableCode()){
+    var combined = 100 - (100 - baseRate) * (100 - displayCodePercent()) / 100;
+    var cap = appliedCode.maxTotalDiscountPercent;
+    return cap ? Math.min(combined, cap) : combined;
+  }
+  return codeWins ? displayCodePercent() : baseRate;
+}
 /* 단계 금액 안내는 상품 카드에 보이는 가격과 같은 기준으로 적는다.
    단계 판정은 할인 전 합계로 하지만, 안내 금액은 지금 적용 중인
    할인율로 환산해 보여줘야 카드 가격을 보고 담은 금액과 맞는다.
@@ -3401,11 +3419,11 @@ function renderSet(){
   var tag = document.getElementById("setTag");
   var setCodeWins = total < groupStandaloneTotal(SET_IDS, discount, true);
   if(tag){
-    tag.textContent = setCodeWins
-      ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
-      : (discount > 0 ? "세트 "+rateLabel(setDiscountRate())+"% 할인" : "세트 상품");
+    tag.textContent = packageTagLabel(
+      discount > 0 ? "세트 "+rateLabel(setDiscountRate())+"% 할인" : "세트 상품",
+      setDiscountRate(), setCodeWins);
     tag.className = "setdeal-tag" + dealTierClass(
-      setCodeWins ? displayCodePercent() : setDiscountRate());
+      packageTagRate(setDiscountRate(), setCodeWins));
   }
   var fixTag = document.getElementById("setFixTag");
   if(fixTag){
@@ -3440,9 +3458,9 @@ function setBannerHtml(p){
   var names = setComponentNames(p);
   var original = setOriginalPrice(p), eff = effSetPrice(p);
   var codeWins = setCodeWinsStandalone(p);
-  var tag = codeWins
-    ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
-    : (setAmountOf(p) > 0 ? "세트 "+rateLabel(setRateOf(p))+"% 할인" : "세트 상품");
+  var tag = packageTagLabel(
+    setAmountOf(p) > 0 ? "세트 "+rateLabel(setRateOf(p))+"% 할인" : "세트 상품",
+    setRateOf(p), codeWins);
   var thumb = p.img
     ? '<button type="button" class="setdeal-thumb" data-detail="'+p.id+'" aria-label="'+
         esc(p.name)+' 자세히 보기"><img src="'+esc(p.img)+'" alt="'+esc(p.name)+
@@ -3456,7 +3474,7 @@ function setBannerHtml(p){
     thumb+
     '<div class="setdeal-main">'+
       '<div class="setdeal-tags"><span class="setdeal-tag'+
-        dealTierClass(codeWins ? displayCodePercent() : setRateOf(p))+'">'+esc(tag)+'</span>'+
+        dealTierClass(packageTagRate(setRateOf(p), codeWins))+'">'+esc(tag)+'</span>'+
       (p.fix > 0 ? '<span class="setdeal-tag fix">fix '+p.fix+'종 무료</span>' : "")+
       '</div>'+
       '<h3><button type="button" class="namebtn" data-detail="'+p.id+'" aria-label="'+
@@ -3496,9 +3514,7 @@ function bulkBannerHtml(b){
   var groupDiscAmt = Math.round(sub * b.rate / 100);
   var priceVal = groupStandaloneTotal(ids, groupDiscAmt);
   var codeWins = priceVal < groupStandaloneTotal(ids, groupDiscAmt, true);
-  var tag = codeWins
-    ? "할인코드 "+rateLabel(displayCodePercent())+"% 할인"
-    : "일괄구매 "+rateLabel(b.rate)+"% 할인";
+  var tag = packageTagLabel("일괄구매 "+rateLabel(b.rate)+"% 할인", b.rate, codeWins);
   var comp = b.desc
     ? '<p class="setdeal-comp">구성 <b>'+ids.length+'종</b> · '+
       esc(BULK_SCOPE_LABEL[b.scope])+' 전체'+
@@ -3509,7 +3525,7 @@ function bulkBannerHtml(b){
       esc(name)+'">'+
     '<div class="setdeal-main">'+
       '<div class="setdeal-tags"><span class="setdeal-tag'+
-        dealTierClass(codeWins ? displayCodePercent() : b.rate)+'">'+esc(tag)+'</span></div>'+
+        dealTierClass(packageTagRate(b.rate, codeWins))+'">'+esc(tag)+'</span></div>'+
       '<h3>'+esc(name)+'</h3>'+
       '<p class="setdeal-desc">'+esc(bulkPackageDesc(b))+'</p>'+comp+
       (b.scope==="special+season"
