@@ -4390,12 +4390,12 @@ function openDetail(id){
       ? '<p class="desc"><b class="now">담은 패키지('+esc(cartPackageIncludes()[p.id])+
         ')에 포함돼 있어요.</b> 따로 담으면 중복돼요.</p>' : "")+
     (p.desc?'<p class="desc">'+esc(p.desc)+'</p>':"")+
-    ((p.guideReady!==false&&guideCatalogPage(p))?'<a class="bloglink sub" href="https://ahr011.github.io/guide.html#page='+guideCatalogPage(p)+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"")+
     (isOwnedId(p.id) && !inCart
       ? '<p class="desc"><b class="now">이미 구매한 상품이에요.</b></p>' : "")+
     slotLine+
     '<p class="buy-trust">입금 확인 후 5분 내 메일 발송 · 가이드북 PDF 포함</p>'+
-    blogLink;
+    blogLink+
+    ((p.guideReady!==false&&guideCatalogPage(p))?'<a class="bloglink sub" href="https://ahr011.github.io/guide.html#page='+guideCatalogPage(p)+'" target="_blank" rel="noopener">프리셋 가이드에서 설명 더 보기 ↗</a>':"");
   openOverlay("detailOv");
   if(SAMPLE_IDS[p.id]||sampleOverrideOf(p.id)) initSampleSlide(p);
 }
