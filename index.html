@@ -1506,10 +1506,11 @@ function codeAppliesToCats(cats){
   return !!appliedCode && cats.length > 0 &&
     cats.every(function(cat){ return codeAppliesToCat(cat); });
 }
-/* 더하기 코드: 기존 할인(개별·타임세일·세트·일괄)으로 이미 깎인
-   가격에서 코드 %를 추가로 깎는다. 일괄 65% 가격에 더하기 10%면
-   정상가 기준 총 68.5% 할인이다. maxTotalDiscountPercent가 있으면
-   정상가 기준 겹친 총 할인율이 그 상한에서 멈춘다.
+/* 더하기 코드: 기존 할인(개별·타임세일·세트·일괄)을 적용한
+   최종 가격에서 코드 %만큼 할인한다. 일괄 65% 최종 가격
+   528,500원에 더하기 10%면 최종 475,650원이다.
+   maxTotalDiscountPercent가 있으면 정상가 기준 겹친 총 할인율이
+   그 상한에서 멈춘다.
    existingBuyerOnly 코드는 기존 구매 내역 조회가 구매 내역을
    확인한 뒤에만 입력·적용할 수 있다(조회 전 입력은 거부). */
 function ownedLookupVerified(){
@@ -1522,8 +1523,9 @@ function codeGateBlocked(){
 function stackableCode(){
   return !!(appliedCode && appliedCode.stackable && !codeGateBlocked());
 }
-/* 정상가 sub, 이미 적용된 기존 할인 baseDisc 위에 더하기 코드가
-   추가로 깎는 금액. 적용 범위·최소 조건·총 할인율 상한을 모두 본다.
+/* 정상가 sub에서 기존 할인 baseDisc를 적용한 최종 가격을 구하고,
+   그 최종 가격에서 코드 %만큼 할인하는 금액을 돌려준다.
+   적용 범위·최소 조건·총 할인율 상한을 모두 본다.
    최대 할인 금액(maxDiscountAmount) 상한은 배분 단계에서 따로 건다. */
 function stackAmountFor(sub, baseDisc, cats){
   if(!stackableCode() || !(sub > 0)) return 0;
@@ -1531,8 +1533,9 @@ function stackAmountFor(sub, baseDisc, cats){
   var pct = effectiveCodePercent();
   if(!(pct > 0)) return 0;
   baseDisc = Math.max(0, Math.min(sub, baseDisc || 0));
-  var discounted = sub - baseDisc;
-  var add = discounted - Math.round(discounted * (100 - pct) / 100);
+  var finalPriceBeforeCode = sub - baseDisc;
+  var priceAfterCode = Math.round(finalPriceBeforeCode * (100 - pct) / 100);
+  var add = finalPriceBeforeCode - priceAfterCode;
   var cap = appliedCode.maxTotalDiscountPercent;
   if(cap){
     var maxTotal = sub - Math.round(sub * (100 - cap) / 100);
@@ -1786,7 +1789,7 @@ function codeLimitLabel(){
     parts.push(codeTierLabel(tr));
   });
   if(appliedCode.stackable)
-    parts.push("기존 할인에 겹쳐 추가 적용"+
+    parts.push("최종 가격에서 "+rateLabel(displayCodePercent())+"% 할인"+
       (appliedCode.maxTotalDiscountPercent
         ? " · 총 할인율 최대 "+rateLabel(appliedCode.maxTotalDiscountPercent)+"%"
         : ""));
@@ -2199,7 +2202,7 @@ function renderCodeBox(){
       (hasDiscount
         ? '<p class="code-note">'+scopeNote+
           (appliedCode.stackable
-            ? '기존 할인(개별 할인·타임세일·세트/일괄 할인)으로 이미 할인된 가격에 겹쳐 추가로 적용'+
+            ? '기존 할인(개별 할인·타임세일·세트/일괄 할인)을 적용한 최종 가격에서 '+rateLabel(displayCodePercent())+'% 할인'+
               (appliedCode.maxTotalDiscountPercent
                 ? ' · 겹친 총 할인율은 최대 '+rateLabel(appliedCode.maxTotalDiscountPercent)+'%까지' : '')+
               '. 무료 슬롯 할인과는 겹치지 않음.</p>'
