@@ -1044,8 +1044,8 @@
     if (p.manual && p.createdAt >= NEW_BADGE_FROM && now - p.createdAt < 30 * 24 * 60 * 60 * 1000 && p.cat !== "free" && p.cat !== "bundle")
       b.push({ text: "신제품", kind: "new" });
     if (isFree(p)) b.push({ text: "무료", kind: "free" });
-    if (p.recentRank && p.recentRank <= 10) b.push({ text: "최근 인기 " + p.recentRank + "위", kind: "hot" });
-    if (p.alltimeRank && p.alltimeRank <= 20) b.push({ text: "역대판매 " + p.alltimeRank + "위", kind: "alltime" });
+    if (p.recentRank && p.recentRank <= 3) b.push({ text: "최근 인기 " + p.recentRank + "위", kind: "hot" });
+    if (p.alltimeRank && p.alltimeRank <= 5) b.push({ text: "역대판매 " + p.alltimeRank + "위", kind: "alltime" });
     if (slotActive(st, p.cat, now) && p.price > 0 && p.cat !== "bundle") {
       var cfg = st.slotCfgs[p.cat];
       b.push({ text: cfg.buy + "+" + cfg.free + " 진행중", kind: "slot" });
