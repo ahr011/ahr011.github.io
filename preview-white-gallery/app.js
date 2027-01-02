@@ -129,7 +129,7 @@
       discountNotice: data.discountNotice || (data.discountNoticeTitle ? { title: data.discountNoticeTitle, url: data.discountNoticeUrl || "" } : null),
       cart: {}, slotFreeIds: [], preferredBulk: {},
       ownedIds: {}, ownedLookupName: "", ownedLookupEmail: "",
-      appliedCode: null, discountCodes: extractCodes(data), freeProducts: []
+      appliedCode: null, appliedStackCode: null, discountCodes: extractCodes(data), freeProducts: []
     };
   }
   function isActive(p) { return !!(p && p.active !== false); }
@@ -343,12 +343,13 @@
     if (price >= p.price) return null;
     return { price: price, off: p.price - price, rate: pct, endsAt: p.saleEndsAt || null, timed: !!p.saleEndsAt };
   }
-  function codeAppliesToCat(st, cat) {
-    if (!st.appliedCode) return false;
-    var scope = st.appliedCode.scope || ["all"];
+  function codeAppliesToCat(st, cat, code) {
+    code = code || st.appliedCode;
+    if (!code) return false;
+    var scope = code.scope || ["all"];
     return scope.indexOf("all") >= 0 || scope.indexOf(cat) >= 0;
   }
-  function codeAppliesToCats(st, cats) { return !!st.appliedCode && cats.length > 0 && cats.every(function (c) { return codeAppliesToCat(st, c); }); }
+  function codeAppliesToCats(st, cats, code) { code = code || st.appliedCode; return !!code && cats.length > 0 && cats.every(function (c) { return codeAppliesToCat(st, c, code); }); }
   function setOwnedInfo(st, p) {
     var ownedSub = 0, ownedN = 0;
     (p.components || []).forEach(function (id) { if (isOwned(st, id)) { ownedN++; ownedSub += st.byId[id] ? st.byId[id].price : 0; } });
@@ -362,9 +363,10 @@
     return Math.max(0, p.setPrice - Math.round(info.ownedSub * p.setPrice / o));
   }
   function setPersonalAmount(st, p) { return Math.max(0, setPersonalOriginal(st, p) - setPersonalPrice(st, p)); }
-  function codeAppliesToSet(st, p) {
-    if (!st.appliedCode) return false;
-    var scope = st.appliedCode.scope || ["all"];
+  function codeAppliesToSet(st, p, code) {
+    code = code || st.appliedCode;
+    if (!code) return false;
+    var scope = code.scope || ["all"];
     if (scope.indexOf("all") >= 0 || scope.indexOf("set") >= 0) return true;
     var cats = {}; (p.components || []).forEach(function (id) { var c = st.byId[id]; if (c) cats[c.cat] = true; });
     return Object.keys(cats).every(function (c) { return scope.indexOf(c) >= 0; });
@@ -372,39 +374,41 @@
   function cartSubtotal(st) {
     return cartIds(st).reduce(function (sum, id) { var p = st.byId[id]; return sum + (isSet(p) ? setPersonalOriginal(st, p) : p.price); }, 0);
   }
-  function codeTargetCount(st) {
-    if (!st.appliedCode) return 0;
+  function codeTargetCount(st, code) {
+    code = code || st.appliedCode;
+    if (!code) return 0;
     var n = 0;
     cartIds(st).forEach(function (id) {
       var p = st.byId[id]; if (!p || !isActive(p)) return;
-      if (isSet(p)) { if (setOriginal(p) > 0 && codeAppliesToSet(st, p)) n++; }
-      else if (p.cat !== "bundle" && p.price > 0 && codeAppliesToCat(st, p.cat)) n++;
+      if (isSet(p)) { if (setOriginal(p) > 0 && codeAppliesToSet(st, p, code)) n++; }
+      else if (p.cat !== "bundle" && p.price > 0 && codeAppliesToCat(st, p.cat, code)) n++;
     });
     return n;
   }
-  function codeGateBlocked(st) { return !!(st.appliedCode && st.appliedCode.existingBuyerOnly && !st.ownedLookupName); }
-  function effectiveCodePercent(st) {
-    if (!st.appliedCode || codeGateBlocked(st)) return 0;
+  function codeGateBlocked(st, code) { code = code || st.appliedCode; return !!(code && code.existingBuyerOnly && !st.ownedLookupName); }
+  function effectiveCodePercent(st, code) {
+    code = code || st.appliedCode;
+    if (!code || codeGateBlocked(st, code)) return 0;
     var pct = 0;
-    var minOrderMet = !st.appliedCode.minOrderAmount || cartSubtotal(st) >= st.appliedCode.minOrderAmount;
-    var minItemsMet = !st.appliedCode.minItems || codeTargetCount(st) >= st.appliedCode.minItems;
-    if (minOrderMet && minItemsMet) pct = st.appliedCode.percent || 0;
-    (st.appliedCode.tiers || []).forEach(function (tr) {
-      if (tr.minItems && codeTargetCount(st) < tr.minItems) return;
+    var minOrderMet = !code.minOrderAmount || cartSubtotal(st) >= code.minOrderAmount;
+    var minItemsMet = !code.minItems || codeTargetCount(st, code) >= code.minItems;
+    if (minOrderMet && minItemsMet) pct = code.percent || 0;
+    (code.tiers || []).forEach(function (tr) {
+      if (tr.minItems && codeTargetCount(st, code) < tr.minItems) return;
       if (tr.minAmount && cartSubtotal(st) < tr.minAmount) return;
       pct = Math.max(pct, tr.percent);
     });
     return pct;
   }
-  function stackableCode(st) { return !!(st.appliedCode && st.appliedCode.stackable); }
+  function stackableCode(st) { return !!(st.appliedStackCode && st.appliedStackCode.stackable && !codeGateBlocked(st, st.appliedStackCode)); }
   function stackAmountFor(st, sub, baseDisc, cats) {
     if (!stackableCode(st) || !(sub > 0)) return 0;
-    if (cats && !codeAppliesToCats(st, cats)) return 0;
-    var pct = effectiveCodePercent(st); if (!(pct > 0)) return 0;
+    if (cats && !codeAppliesToCats(st, cats, st.appliedStackCode)) return 0;
+    var pct = effectiveCodePercent(st, st.appliedStackCode); if (!(pct > 0)) return 0;
     baseDisc = Math.max(0, Math.min(sub, baseDisc || 0));
     var before = sub - baseDisc;
     var add = before - Math.round(before * (100 - pct) / 100);
-    var cap = st.appliedCode.maxTotalDiscountPercent;
+    var cap = st.appliedStackCode.maxTotalDiscountPercent;
     if (cap) { var maxTotal = sub - Math.round(sub * (100 - cap) / 100); add = Math.min(add, Math.max(0, maxTotal - baseDisc)); }
     return add > 0 ? add : 0;
   }
@@ -415,18 +419,19 @@
     return off > 0 ? off : 0;
   }
   function codeDiscountItem(st, p) {
-    if (isSet(p) || !st.appliedCode || !isActive(p) || p.cat === "bundle" || !(p.price > 0)) return null;
-    if (!codeAppliesToCat(st, p.cat)) return null;
-    var pct = effectiveCodePercent(st); if (!(pct > 0)) return null;
-    if (stackableCode(st)) {
-      var sale = saleState(st, p), baseOff = sale ? sale.off : 0;
-      var add = stackAmountFor(st, p.price, baseOff, [p.cat]);
-      if (!(add > 0)) return null;
-      return { price: p.price - baseOff - add, off: baseOff + add, addOff: add, baseOff: baseOff, rate: (baseOff + add) / p.price * 100, source: "code", stackable: true };
+    if (isSet(p) || !isActive(p) || p.cat === "bundle" || !(p.price > 0)) return null;
+    var sale = saleState(st, p), baseOff = sale ? sale.off : 0, normalOff = 0;
+    if (st.appliedCode && codeAppliesToCat(st, p.cat)) {
+      var pct = effectiveCodePercent(st);
+      if (pct > 0) normalOff = p.price - Math.round(p.price * (100 - pct) / 100);
     }
-    var price = Math.round(p.price * (100 - pct) / 100);
-    if (price >= p.price) return null;
-    return { price: price, off: p.price - price, rate: pct, source: "code" };
+    baseOff = Math.max(baseOff, normalOff);
+    if (stackableCode(st)) {
+      var add = stackAmountFor(st, p.price, baseOff, [p.cat]);
+      if (add > 0) return { price: p.price - baseOff - add, off: baseOff + add, addOff: add, baseOff: baseOff, rate: (baseOff + add) / p.price * 100, source: "code", stackable: true };
+    }
+    if (!(normalOff > 0)) return null;
+    return { price: p.price - normalOff, off: normalOff, rate: normalOff / p.price * 100, source: "code" };
   }
   function effDiscount(st, p) {
     var sale = saleState(st, p); if (sale) sale.source = "sale";
@@ -631,8 +636,9 @@
       if (coveredByGroup[p.id]) { if (sale) { dItem += sale.off; itemN++; } }
       else {
         var code = codeDiscountItem(st, p);
-        if (code && code.stackable) candidates.push({ kind: "item", p: p, price: p.price, amount: code.addOff, fallback: 0, stackable: true, baseOff: sale ? sale.off : 0 });
-        else if (code && (!sale || code.off > sale.off)) candidates.push({ kind: "item", p: p, price: p.price, amount: code.off, fallback: sale ? sale.off : 0 });
+        var normalOff = code ? (code.stackable ? Math.max(code.baseOff, sale ? sale.off : 0) : code.off) : 0;
+        if (code && normalOff > (sale ? sale.off : 0)) candidates.push({ kind: "item", p: p, price: p.price, amount: normalOff, fallback: sale ? sale.off : 0 });
+        else if (code && code.stackable && sale) { dItem += sale.off; itemN++; }
         else if (sale) { dItem += sale.off; itemN++; }
       }
     });
@@ -641,10 +647,7 @@
       var info = { kind: "group", label: label, n: n, price: subTotal, amount: 0,
         fallback: Math.max(0, bundleAmt - indAmt), extra: Math.max(0, bundleAmt - indAmt),
         codeWins: false, codeAlloc: 0, indAmt: indAmt, bundleAmt: bundleAmt };
-      if (stackableCode(st)) {
-        var add = stackAmountFor(st, subTotal, Math.max(bundleAmt, indAmt), cats);
-        if (add > 0) { info.amount = add; info.stackable = true; info.fallback = 0; candidates.push(info); }
-      } else if (codeAmt > bundleAmt && codeAmt > indAmt) { info.amount = codeAmt - indAmt; candidates.push(info); }
+      if (codeAmt > bundleAmt && codeAmt > indAmt) { info.amount = codeAmt - indAmt; candidates.push(info); }
       return info;
     }
     var bulkDiscs = cov.selected.map(function (b) {
@@ -676,16 +679,13 @@
       var codeAmt = 0;
       if (st.appliedCode && codeAppliesToSet(st, p)) {
         var pct = effectiveCodePercent(st), o = setPersonalOriginal(st, p);
-        if (pct > 0 && o > 0) codeAmt = stackableCode(st)
-          ? (stackAmountFor(st, o, amt, null) > 0 ? amt + stackAmountFor(st, o, amt, null) : 0)
-          : o - Math.round(o * (100 - pct) / 100);
+        if (pct > 0 && o > 0) codeAmt = o - Math.round(o * (100 - pct) / 100);
       }
       var info = { kind: "group", setId: p.id, label: p.name, name: p.name, n: 1,
         price: setPersonalOriginal(st, p), original: setPersonalOriginal(st, p),
         rate: p.setRate, ownedN: setOwnedInfo(st, p).ownedN,
         amount: 0, fallback: amt, extra: amt, codeWins: false, codeAlloc: 0 };
-      if (stackableCode(st) && codeAmt > amt) { info.amount = codeAmt - amt; info.stackable = true; info.fallback = 0; info.baseOff = amt; candidates.push(info); }
-      else if (codeAmt > amt) { info.amount = codeAmt; candidates.push(info); }
+      if (codeAmt > amt) { info.amount = codeAmt; candidates.push(info); }
       return info;
     });
     candidates.sort(function (a, b) { return (b.price - a.price) || (b.amount - a.amount); });
@@ -745,8 +745,15 @@
     if (sub - disc < 0) { dOverlap -= (disc - sub); disc = sub; }
     var dSlot = Math.max(0, Math.min(slotInfo.amount, sub - disc));
     disc += dSlot;
+    /* 더하기 코드: 일반 코드·일괄·슬롯까지 적용한 최종 가격에서 추가 할인 (라이브 a5026a3 동시 사용) */
+    var cartCats = [];
+    cartIds(st).forEach(function (id) { var p = st.byId[id]; if (p && cartCats.indexOf(p.cat) < 0) cartCats.push(p.cat); });
+    var dStack = stackAmountFor(st, sub, disc, cartCats.length ? cartCats : null);
+    if (st.appliedStackCode && st.appliedStackCode.maxDiscountAmount) dStack = Math.min(dStack, st.appliedStackCode.maxDiscountAmount);
+    dStack = Math.max(0, Math.min(dStack, sub - disc));
+    disc += dStack;
     return { sub: sub, disc: disc, total: sub - disc, dItem: dItem, itemN: itemN, dCode: dCode, codeN: codeN,
-      codeAlloc: codeAlloc, codeGroups: codeGroups, codeCapped: codeCapped,
+      codeAlloc: codeAlloc, codeGroups: codeGroups, codeCapped: codeCapped, dStack: dStack,
       codeMinOrderMet: !st.appliedCode || !st.appliedCode.minOrderAmount || cartSubtotal(st) >= st.appliedCode.minOrderAmount,
       codeMinItemsMet: !st.appliedCode || !st.appliedCode.minItems || codeTargetCount(st) >= st.appliedCode.minItems,
       bulkDiscs: bulkDiscs, setDiscs: setDiscs, gSet: gSet, dBulk: dBulk, dSet: dSet, dNewSets: dNewSets,
@@ -835,9 +842,10 @@
   }
 
   /* ---------- order payload + submit decision (live rules) ---------- */
-  function displayCodePercent(st) {
-    var pct = effectiveCodePercent(st);
-    return pct > 0 ? pct : (st.appliedCode ? st.appliedCode.percent || 0 : 0);
+  function displayCodePercent(st, code) {
+    code = code || st.appliedCode;
+    var pct = effectiveCodePercent(st, code);
+    return pct > 0 ? pct : (code ? code.percent || 0 : 0);
   }
   function codeScopeLabel(st) {
     if (!st.appliedCode) return "";
@@ -903,6 +911,7 @@
     t.bulkDiscs.forEach(function (info) { if (info.extra > 0) out.push(info.name + " (" + info.n + "종 · " + info.scopeLabel + ") " + rateLabel(info.rate) + "% 할인: −" + won(info.extra)); });
     if (t.gSet && t.gSet.extra > 0) out.push(t.gSet.name + " " + rateLabel(t.gSet.rate) + "% 할인: −" + won(t.gSet.extra));
     t.setDiscs.forEach(function (info) { if (info.extra > 0) out.push(info.name + " " + rateLabel(info.rate) + "% 할인" + (info.ownedN ? " (이미 구매한 " + info.ownedN + "종 제외)" : "") + ": −" + won(info.extra)); });
+    if (st.appliedStackCode) out.push("기존 구매자 더하기 코드 " + st.appliedStackCode.code + " (최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인): −" + won(t.dStack || 0));
     if (t.dSlot) out.push("무료 슬롯 할인 (" + t.slotIds.length + "종 무료): −" + won(t.dSlot));
     if (t.dOverlap) out.push("중복 구성 추가 할인 (" + t.overlapIds.length + "종 패키지에 포함): −" + won(t.dOverlap));
     out.push("입금 금액: " + won(t.total));
@@ -928,7 +937,10 @@
     var relayBody = {
       order_ref: orderRef, depositor: dep, email: email,
       items: cartIds(st).map(function (id) { return { id: id, quantity: 1 }; }),
-      amount: t.total, discount_code: st.appliedCode ? st.appliedCode.code : null,
+      amount: t.total,
+      discount_code: st.appliedCode ? st.appliedCode.code : (st.appliedStackCode ? st.appliedStackCode.code : null),
+      stack_discount_code: st.appliedStackCode ? st.appliedStackCode.code : null,
+      discount_codes: [st.appliedCode && st.appliedCode.code, st.appliedStackCode && st.appliedStackCode.code].filter(Boolean),
       ownedLookupName: st.ownedLookupName || "",
       slot_free_ids: t.slotSelectedIds || t.slotIds || [],
       slot_discount: (function () { var o = {}; ["season", "special", "canon", "nikon"].forEach(function (c) { var cfg = st.slotCfgs[c]; o[c] = cfg ? { enabled: !!cfg.enabled, buy: cfg.buy, free: cfg.free } : null; }); return o; })(),
@@ -1278,10 +1290,10 @@
           (cover ? '<img src="' + thumbSrc(cover) + '" alt="" loading="lazy" width="56" height="42" onerror="this.style.opacity=0">' : "") +
           '<div class="cinfo"><p class="cname">' + nameHtml(pkg.name) + "</p>" +
           '<p class="cmeta">' + meta + "</p>" +
+          '<p class="pkg-price">' + (pkg.effPrice < pkg.sub ? '<s class="was">' + won(pkg.sub) + "</s>" : "") +
+          "<b>" + won(pkg.effPrice) + "</b></p>" +
           '<button type="button" class="pkg-toggle" data-pkg-toggle="' + esc(pkg.key) + '" aria-expanded="' + expanded + '">' +
           (expanded ? "목록 닫기" : "목록 확인") + "</button></div>" +
-          '<p class="cprice">' + (pkg.effPrice < pkg.sub ? '<s class="was">' + won(pkg.sub) + "</s> " : "") +
-          "<b>" + won(pkg.effPrice) + "</b></p>" +
           '<button type="button" class="rm" ' + rmAttr + ' aria-label="' + esc(pkg.name) + ' 패키지 빼기">✕</button></div>';
         if (expanded) html += '<div class="pkg-list">' + pkg.ids.map(function (id) { return pkgItemHtml(pkg, id); }).join("") + "</div>";
         return html;
@@ -1300,6 +1312,7 @@
       if (info.extra > 0) lines.push('<div class="brow disc"><span>' + esc(info.name) + " " + rateLabel(info.rate) + '% 할인</span><span>−' + won(info.extra) + "</span></div>");
     });
     if (t.dCode) lines.push('<div class="brow disc"><span>할인코드 ' + esc(st.appliedCode.code) + " " + rateLabel(displayCodePercent(st)) + '% 할인</span><span>−' + won(t.dCode) + "</span></div>");
+    if (t.dStack) lines.push('<div class="brow disc"><span>기존 구매자 더하기 코드 ' + esc(st.appliedStackCode.code) + " 최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + '% 추가 할인</span><span>−' + won(t.dStack) + "</span></div>");
     if (t.dSlot) lines.push('<div class="brow disc"><span>무료 슬롯 ' + t.slotIds.length + '종 무료</span><span>−' + won(t.dSlot) + "</span></div>");
     if (t.dOverlap) lines.push('<div class="brow disc"><span>중복 구성 제외</span><span>−' + won(t.dOverlap) + "</span></div>");
     $("breakdown").innerHTML = lines.join("");
@@ -1311,14 +1324,19 @@
   }
   function renderCodeNotice(t) {
     var el = $("codeNotice");
-    if (!st.appliedCode) { el.hidden = true; el.innerHTML = ""; return; }
+    if (!st.appliedCode && !st.appliedStackCode) { el.hidden = true; el.innerHTML = ""; return; }
+    if (!st.appliedCode && st.appliedStackCode) {
+      el.hidden = false;
+      el.innerHTML = "<span>최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인 적용 중 · −" + won(t.dStack || 0) + '</span><button type="button" id="codeRemove" aria-label="할인코드 해제">해제</button>';
+      $("codeRemove").addEventListener("click", clearCode);
+      return;
+    }
     var c = st.appliedCode, msg = "";
     if (c.revealFree && c.percent === 0) msg = "무료 프리셋이 공개됐어요. 전체 탭에서 담아 주세요.";
     else if (!t.codeMinItemsMet) msg = c.minItems + "개 이상 구매 시 " + rateLabel(c.percent) + "% 할인이 적용돼요. (지금 " + codeTargetCount(st) + "개)";
     else if (!t.codeMinOrderMet) msg = won(c.minOrderAmount) + " 이상 주문 시 " + rateLabel(c.percent) + "% 할인이 적용돼요.";
-    else if (t.dCode > 0) msg = c.stackable
-      ? "최종 가격 " + rateLabel(effectiveCodePercent(st)) + "% 추가 할인 적용 중 · −" + won(t.dCode)
-      : "할인코드 " + rateLabel(displayCodePercent(st)) + "% 할인 적용 중 · −" + won(t.dCode);
+    else if (t.dCode > 0 || t.dStack > 0) msg = "할인코드 " + rateLabel(displayCodePercent(st)) + "% 할인 적용 중 · −" + won(t.dCode) +
+      (st.appliedStackCode ? " · 최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인 · −" + won(t.dStack || 0) : "");
     else msg = "코드는 적용됐지만 지금 장바구니에서는 더 큰 할인이 적용돼 코드 할인은 0원이에요.";
     el.hidden = false;
     el.innerHTML = "<span>" + esc(msg) + '</span><button type="button" id="codeRemove" aria-label="할인코드 해제">해제</button>';
@@ -1492,7 +1510,7 @@
 
   /* ---------- code / owned ---------- */
   function applyCodeEntry(entry) {
-    st.appliedCode = entry;
+    if (entry.stackable) st.appliedStackCode = entry; else st.appliedCode = entry;
     if (entry.revealFree && entry.freeProducts && entry.freeProducts.length) {
       entry.freeProducts.slice(0, 1).forEach(function (fp) {
         var p = normalizeProduct(Object.assign({}, fp, { category: "free", price: 0, free: true }));
@@ -1503,7 +1521,7 @@
     renderAll();
   }
   function clearCode() {
-    st.appliedCode = null;
+    st.appliedCode = null; st.appliedStackCode = null;
     cartIds(st).forEach(function (id) { if (isFree(st.byId[id])) removeFromCart(st, id); });
     try { localStorage.removeItem("sunfilm_code"); } catch (e) {}
     $("codeInput").value = ""; setCodeMsg("", false);

@@ -28,6 +28,7 @@
   } catch (e) {}
   window.__sunfilmOwner = isOwner;
   window.__sunfilmPreview = /\/preview[-.]/.test(window.location.pathname);
+  if (window.__sunfilmPreview) { var robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex,nofollow'; document.head.appendChild(robots); }
   if (isOwner || window.__sunfilmPreview) window['ga-disable-G-JBBKGK8WDY'] = true;
 })();
 </script>
@@ -47,7 +48,7 @@
 <!-- Pretendard Variable dynamic subset: 쓰는 글자 조각만 내려받아 가볍게 로딩 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="style.css?v=20270102-1325" />
+<link rel="stylesheet" href="style.css?v=20270102-1332" />
 </head>
 <body>
 <div class="notice" id="notice" hidden></div>
@@ -112,7 +113,6 @@
       <div class="code-notice" id="codeNotice" hidden></div>
 
       <div class="breakdown" id="breakdown"></div>
-      <div class="total"><span>입금 금액</span><b id="totalAmount">0원</b></div>
 
       <form class="order-form" id="orderForm" novalidate>
         <label>파일 받을 이메일
@@ -126,6 +126,9 @@
         </label>
       </form>
       <a class="kakao-btn" href="https://ahr011.github.io/ask/?from=store" target="_blank" rel="noopener">문의하기</a>
+    </div>
+    <div class="rail-foot">
+      <div class="total"><span>입금 금액</span><b id="totalAmount">0원</b></div>
       <p class="err" id="err" role="alert" hidden></p>
       <button type="button" class="buy" id="buyNow" disabled>구매하기</button>
     </div>
@@ -144,8 +147,8 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="search-data.js?v=20270102-1325"></script>
-<script src="app.js?v=20270102-1325"></script>
+<script src="search-data.js?v=20270102-1332"></script>
+<script src="app.js?v=20270102-1332"></script>
 <!-- 방문 조회수 카운터 (라이브와 동일: ?muse=1·사장님·자동화 브라우저 제외) -->
 <script>
 (function () {
