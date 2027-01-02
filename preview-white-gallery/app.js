@@ -28,6 +28,7 @@
 
   function won(n) { return (Number(n) || 0).toLocaleString("ko-KR") + "원"; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function nameHtml(name) { return esc(name).replace(/_/g, "_<wbr>"); }
   function rateLabel(r) { return (Math.round(r * 10) / 10).toString().replace(/\.0$/, ""); }
   function normSearchText(v) { return String(v || "").toLowerCase().replace(/[^0-9a-z\uAC00-\uD7A3]+/g, ""); }
   function normQ(v) { return normSearchText(v); }
@@ -917,6 +918,7 @@
     var code = String(err.code || "").toLowerCase(), raw = "";
     try { raw = JSON.stringify(err.data || {}).toLowerCase(); } catch (e) {}
     function has(w) { return code.indexOf(w) !== -1 || raw.indexOf(w) !== -1; }
+    if (has("existing_buyer_required")) return "기존 구매자 전용 할인코드예요. 기존 구매 내역 조회에서 이름과 메일을 먼저 확인한 뒤 다시 시도해주세요.";
     if (has("already_owned")) return "이미 구매하신 프리셋이 장바구니에 있어요. 해당 프리셋을 빼고 다시 시도해주세요.";
     if (has("owned_excluded")) return "구매 내역 확인 이름과 입금자명이 일치해야 해요. 입금자명과 장바구니를 확인하고 다시 시도해주세요.";
     if (has("amount") || has("price") || has("total")) return "주문 금액이 현재 가격과 달라요. 페이지를 새로고침한 뒤 장바구니 금액을 확인하고 다시 시도해주세요.";
@@ -1014,7 +1016,7 @@
     decryptValidCode: decryptValidCode, codeFailMessage: codeFailMessage, normalizeCode: normalizeCode,
     effectiveCodePercent: effectiveCodePercent, effDiscount: effDiscount, saleState: saleState,
     buildOrder: buildOrder, validateOrder: validateOrder, fallbackDecision: fallbackDecision,
-    serverRejectMessage: serverRejectMessage, badges: badges, guideCatalogPage: guideCatalogPage,
+    serverRejectMessage: serverRejectMessage, nameHtml: nameHtml, badges: badges, guideCatalogPage: guideCatalogPage,
     parseDeepLinks: parseDeepLinks, resolveBulkLink: resolveBulkLink, sellable: sellable,
     newSets: newSets, setAvailable: setAvailable, legacySet: legacySet, ownedInfoInIds: ownedInfoInIds,
     cartGroups: cartGroups, setPersonalPrice: setPersonalPrice, setPersonalOriginal: setPersonalOriginal, isFreeOrder: isFreeOrder };
@@ -1035,7 +1037,7 @@
     attribution.referrer = String(document.referrer || "").slice(0, 500);
   } catch (e) {}
   function gaEvent(name, params) {
-    try { if (typeof global.gtag === "function" && !global.__sunfilmOwner) { params.currency = "KRW"; global.gtag("event", name, params); } } catch (e) {}
+    try { if (typeof global.gtag === "function" && !global.__sunfilmOwner && !global.__sunfilmPreview) { params.currency = "KRW"; global.gtag("event", name, params); } } catch (e) {}
   }
   function toast(msg) {
     var el = $("toast"); el.textContent = msg; el.classList.add("show");
@@ -1072,7 +1074,7 @@
       '<span class="thumb-bg" style="background-image:url(' + thumbSrc(p) + ')"></span>' +
       '<img src="' + thumbSrc(p) + '" alt="' + esc(p.name) + ' 샘플 사진" loading="lazy" decoding="async" width="400" height="300" onerror="this.style.opacity=0"></button>' +
       '<div class="card-in">' +
-      '<h3><button type="button" class="titlebtn" data-detail="' + p.id + '">' + esc(p.name) + "</button></h3>" + badgesHtml(p, true) +
+      '<h3><button type="button" class="titlebtn" data-detail="' + p.id + '">' + nameHtml(p.name) + "</button></h3>" + badgesHtml(p, true) +
       '<p class="meta">' + esc(CAT_LABEL[p.cat] || p.cat) + "</p>" +
       '<div class="row"><p class="price">' + priceHtml(p) + "</p>" + addBtnHtml(p) + "</div></div></article>";
   }
@@ -1093,7 +1095,7 @@
       '<div class="thumb static"><span class="thumb-bg" style="background-image:url(' + (cover ? thumbSrc(cover) : "") + ')"></span>' +
       (cover ? '<img src="' + thumbSrc(cover) + '" alt="" loading="lazy" decoding="async" width="400" height="300">' : "") +
       '<span class="bulk-rate">' + rateLabel(b.rate) + "% 할인</span></div>" +
-      '<div class="card-in"><h3>' + esc(b.name) + "</h3>" +
+      '<div class="card-in"><h3>' + nameHtml(b.name) + "</h3>" +
       '<div class="badges"><span class="badge deal">할인 패키지</span>' +
       (oi.ownedN ? '<span class="badge owned">구매함 ' + oi.ownedN + "종 제외</span>" : "") + "</div>" +
       '<p class="meta">' + esc(BULK_SCOPE_LABEL[b.scope]) + " " + oi.restN + "종" + (b.desc ? " · " + esc(b.desc) : "") + "</p>" +
@@ -1218,7 +1220,7 @@
         var off = isSlotFree ? p.price : Math.max(alloc, sale ? sale.off : 0);
         var price = p.price - off;
         return '<div class="citem"><img src="' + thumbSrc(p) + '" alt="" loading="lazy" width="56" height="42" onerror="this.style.opacity=0">' +
-          '<div class="cinfo"><p class="cname">' + esc(p.name) + "</p>" +
+          '<div class="cinfo"><p class="cname">' + nameHtml(p.name) + "</p>" +
           '<p class="cmeta">' + esc(CAT_LABEL[p.cat] || p.cat) + (isSlotFree ? " · 무료 슬롯 적용" : "") + "</p></div>" +
           '<p class="cprice">' + (off > 0 ? '<s class="was">' + won(p.price) + "</s> " : "") + "<b>" + won(price) + "</b></p>" +
           '<button type="button" class="rm" data-remove="' + id + '" aria-label="' + esc(p.name) + ' 빼기">✕</button></div>';
@@ -1228,7 +1230,7 @@
         if (!p) return "";
         var isSlotFree = t.slotIds.indexOf(id) >= 0;
         var canRemove = pkg.kind !== "set" && !!st.cart[id];
-        return '<div class="pkg-item"><div class="cinfo"><p class="pkg-name">' + esc(p.name) + "</p>" +
+        return '<div class="pkg-item"><div class="cinfo"><p class="pkg-name">' + nameHtml(p.name) + "</p>" +
           '<p class="cmeta">' + esc(CAT_LABEL[p.cat] || p.cat) +
           (isOwned(st, id) ? " · 구매함" : "") + (isSlotFree ? " · 무료 슬롯 적용" : "") + "</p></div>" +
           '<p class="cprice">' + won(p.price) + "</p>" +
@@ -1245,7 +1247,7 @@
           (pkg.ownedN ? " · 구매함 " + pkg.ownedN + "종 제외" : "");
         var html = '<div class="citem pkg">' +
           (cover ? '<img src="' + thumbSrc(cover) + '" alt="" loading="lazy" width="56" height="42" onerror="this.style.opacity=0">' : "") +
-          '<div class="cinfo"><p class="cname">' + esc(pkg.name) + "</p>" +
+          '<div class="cinfo"><p class="cname">' + nameHtml(pkg.name) + "</p>" +
           '<p class="cmeta">' + meta + "</p>" +
           '<button type="button" class="pkg-toggle" data-pkg-toggle="' + esc(pkg.key) + '" aria-expanded="' + expanded + '">' +
           (expanded ? "목록 닫기" : "목록 확인") + "</button></div>" +
@@ -1369,7 +1371,7 @@
     }
     var compat = "";
     if (p.cat === "nikon") compat = /플[랙렉]시블|flexible/i.test(p.desc || "")
-      ? "플렉시블 컬러 픽쳐컨트롤 호환 바디 <b>Z8 · Z6III · Z50II · Zf · Z5II · Z5IIc</b>" : "니콘 <b>Z마운트 바디용</b> 픽쳐컨트롤";
+      ? "플렉시블 컬러 픽쳐컨트롤 호환 바디 <b><span class=\"nw\">Z8</span> · <span class=\"nw\">Z6III</span> · <span class=\"nw\">Z50II</span> · <span class=\"nw\">Zf</span> · <span class=\"nw\">Z5II</span> · <span class=\"nw\">Z5IIc</span></b>" : "니콘 <b><span class=\"nw\">Z마운트 바디용</span></b> 픽쳐컨트롤";
     var page = guideCatalogPage(p);
     $("detailSheet").innerHTML =
       '<button type="button" class="x" data-close-detail aria-label="닫기">✕</button>' +
@@ -1377,7 +1379,7 @@
       '<button type="button" class="car-btn prev" id="samplePrev" aria-label="이전 사진">‹</button>' +
       '<button type="button" class="car-btn next" id="sampleNext" aria-label="다음 사진">›</button></div>' +
       '<div class="dots" id="sampleDots" aria-hidden="true"></div>' +
-      '<div class="detail-body"><h2>' + esc(p.name) + "</h2>" + badgesHtml(p) +
+      '<div class="detail-body"><h2>' + nameHtml(p.name) + "</h2>" + badgesHtml(p) +
       '<p class="meta">' + esc(CAT_LABEL[p.cat] || p.cat) + (p.renewed ? " · 리뉴얼" : "") + "</p>" +
       '<p class="detail-price">' + priceHtml(p) + "</p>" +
       (p.cat === "bundle" ? '<p class="desc">스페셜+시즌 전체 일괄 구매 시에만 무료 포함되는 전용 프리셋. 개별 구매 불가.</p>'
@@ -1535,8 +1537,10 @@
     return fetch(url, options).then(function (r) { if (timer) clearTimeout(timer); return r; },
       function (e) { if (timer) clearTimeout(timer); throw e; });
   }
+  function isPreview() { return typeof location !== "undefined" && /\/preview[-.]/.test(location.pathname); }
   function submitOrder() {
     if (orderSending || orderDone) return;
+    if (isPreview()) { showErr("프리뷰에서는 주문할 수 없어요. 실제 구매는 공개 페이지에서 해주세요."); return; }
     var form = { email: $("buyerEmail").value, depositor: $("depositor").value, memo: $("memo").value };
     if (st.appliedCode && st.appliedCode.endsAt && Date.now() >= st.appliedCode.endsAt) {
       clearCode(); showErr("할인코드 만료 · 해제됨. 바뀐 입금 금액 확인 후 다시 시도."); return;
@@ -1784,7 +1788,7 @@
       : Promise.race([
           fetch("shop-data-lite.json?t=" + Date.now(), { cache: "no-store", headers: { "Accept": "application/json" } })
             .then(function (res) { if (!res.ok) throw new Error("lite"); return res.json(); })
-            .catch(function () { return fetch("shop-data.json?t=" + Date.now(), { cache: "no-store", headers: { "Accept": "application/json" } })
+            .catch(function () { return fetch("/shop-data.json?t=" + Date.now(), { cache: "no-store", headers: { "Accept": "application/json" } })
               .then(function (res) { if (!res.ok) throw new Error("shop-data"); return res.json(); }); }),
           new Promise(function (_, reject) { setTimeout(function () { reject(new Error("shop-data-timeout")); }, 10000); })
         ]);

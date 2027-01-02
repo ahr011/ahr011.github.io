@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko" data-theme="light">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SUN FILM 햇빛가리개 — 필름 프리셋</title>
 <meta name="description" content="스페셜 10종, 시즌 131종, 캐논 픽쳐스타일 13종, 니콘 픽쳐컨트롤 11종." />
@@ -28,12 +28,23 @@
     if (!isOwner && (navigator.webdriver === true || /HeadlessChrome|Headless|Playwright|Puppeteer/i.test(navigator.userAgent || ''))) isOwner = true;
   } catch (e) {}
   window.__sunfilmOwner = isOwner;
-  if (isOwner) window['ga-disable-G-JBBKGK8WDY'] = true;
+  window.__sunfilmPreview = /\/preview[-.]/.test(window.location.pathname);
+  if (isOwner || window.__sunfilmPreview) window['ga-disable-G-JBBKGK8WDY'] = true;
 })();
 </script>
-<!-- Google Analytics (GA4) -->
-
-
+<!-- Google Analytics (GA4): 프리뷰 경로에서는 불러오지 않음 -->
+<script>
+  if (!window.__sunfilmPreview) {
+    var gaScript = document.createElement('script');
+    gaScript.async = true;
+    gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-JBBKGK8WDY';
+    document.head.appendChild(gaScript);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag('js', new Date());
+    gtag('config', 'G-JBBKGK8WDY');
+  }
+</script>
 <!-- Pretendard Variable dynamic subset: 쓰는 글자 조각만 내려받아 가볍게 로딩 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
@@ -54,7 +65,7 @@
     <div class="tools">
       <label class="search">
         <span class="sr-only">프리셋 검색</span>
-        <input id="q" type="search" placeholder="검색 — 예: 흐린날, 인물, 옛 이름" autocomplete="off">
+        <input id="q" type="search" placeholder="검색 — 흐린날, 인물" autocomplete="off">
       </label>
       <button type="button" id="sortPopular" class="sortbtn" aria-pressed="false">인기순</button>
     </div>
@@ -111,7 +122,7 @@
         <label>입금자명
           <input id="depositor" type="text" autocomplete="name" placeholder="입금하실 분 이름" required>
         </label>
-        <label>메모 <span class="dim">(선택)</span>
+        <label><span>메모 <span class="dim">(선택)</span></span>
           <input id="memo" type="text" placeholder="전할 말">
         </label>
       </form>
