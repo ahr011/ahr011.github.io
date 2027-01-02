@@ -1054,8 +1054,7 @@
     if (eff && eff.source === "code") b.push({ text: "할인코드 " + rateLabel(eff.rate) + "% 할인", kind: "deal" });
     else if (eff) b.push({ text: (eff.timed ? "타임세일 " : "") + rateLabel(eff.rate) + "% 할인", kind: "deal" });
     if (p.cat === "bundle") b.push({ text: "일괄 구매 시 무료", kind: "free" });
-    if (p.guideReady !== false && ["special", "season", "canon", "nikon"].indexOf(p.cat) >= 0) b.push({ text: "가이드북 포함", kind: "guide" });
-    if (p.renewed) b.push({ text: "리뉴얼", kind: "re" });
+    /* 가이드북은 전부 포함이라 배지 생략. 정보 배지는 fix 개수와 순위만 */
     if (p.fix > 0) b.push({ text: "fix " + p.fix + "종 무료", kind: "fix" });
     return b;
   }
@@ -1132,7 +1131,7 @@
     return '<b class="now">' + won(p.price) + "</b>";
   }
   function badgesHtml(p, reserveEmpty) {
-    var b = badges(st, p); /* 카드도 상세와 같은 전체 배지: 순위·가이드·fix·신제품·슬롯·구매함·할인 */
+    var b = badges(st, p); /* 카드도 상세와 같은 배지: 순위·fix 개수·신제품·슬롯·구매함·할인 (가이드북 포함 생략) */
     if (!b.length) return reserveEmpty ? '<span class="badges" aria-hidden="true"></span>' : "";
     return '<span class="badges">' + b.map(function (x) { return '<span class="badge ' + x.kind + '">' + esc(x.text) + "</span>"; }).join("") + "</span>";
   }
