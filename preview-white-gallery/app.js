@@ -464,6 +464,30 @@
     if (st.setPackagesPaused) return [];
     return st.products.filter(function (p) { return isSet(p) && p.id !== 171 && isActive(p); });
   }
+
+  var PACKAGE_GROUPS = [["preset", "프리셋"], ["canon", "캐논 픽쳐스타일"], ["nikon", "니콘 픽쳐컨트롤"]];
+  function packageGroupKey(cats) {
+    var c = (cats || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    if (c.length && c.every(function (x) { return x === "canon"; })) return "canon";
+    if (c.length && c.every(function (x) { return x === "nikon"; })) return "nikon";
+    return "preset";
+  }
+  function groupedDiscountPackages(st) {
+    var items = visibleBulk(st).map(function (b) {
+      return { kind: "bulk", item: b, group: packageGroupKey(b.cats), rate: b.rate || 0, name: b.name };
+    });
+    var sets = [];
+    if (setAvailable(st)) sets.push(legacySet(st));
+    sets = sets.concat(newSets(st));
+    sets.forEach(function (p) {
+      var cats = (p.components || []).map(function (id) { return st.byId[id] && st.byId[id].cat; });
+      items.push({ kind: "set", item: p, group: packageGroupKey(cats), rate: p.setRate || 0, name: p.name });
+    });
+    var order = { preset: 0, canon: 1, nikon: 2 };
+    return items.sort(function (a, b) {
+      return order[a.group] - order[b.group] || b.rate - a.rate || String(a.name).localeCompare(String(b.name), "ko");
+    });
+  }
   function selectedBulk(st) {
     var candidates = visibleBulk(st).filter(function (b) { return packageComplete(st, bulkIds(st, b)); });
     function best(scope) {
@@ -1009,7 +1033,7 @@
 
   var api = { CAT_LABEL: CAT_LABEL, TABS: TABS, won: won, esc: esc, createState: createState,
     visibleProducts: visibleProducts, productMatchesQuery: productMatchesQuery, totals: totals,
-    slotEval: slotEval, slotActive: slotActive, visibleBulk: visibleBulk, bulkIds: bulkIds,
+    slotEval: slotEval, slotActive: slotActive, visibleBulk: visibleBulk, groupedDiscountPackages: groupedDiscountPackages, packageGroupKey: packageGroupKey, PACKAGE_GROUPS: PACKAGE_GROUPS, bulkIds: bulkIds,
     addToCart: addToCart, removeFromCart: removeFromCart, addBulk: addBulk, removeBulk: removeBulk,
     toggleSlotFree: toggleSlotFree, applyOwned: applyOwned, isOwned: isOwned, cartIds: cartIds,
     extractCodes: extractCodes, codeEntryOf: codeEntryOf, isValidCodeEntry: isValidCodeEntry,
@@ -1149,11 +1173,16 @@
   function renderGrid() {
     var grid = $("grid"), note = $("listNote");
     if (activeCat === "sets") {
-      var html = visibleBulk(st).map(bulkCardHtml).join("");
-      if (setAvailable(st)) html += cardHtml(legacySet(st));
-      html += newSets(st).map(cardHtml).join("");
+      var pkgs = groupedDiscountPackages(st);
+      var html = PACKAGE_GROUPS.map(function (g) {
+        var rows = pkgs.filter(function (x) { return x.group === g[0]; });
+        if (!rows.length) return "";
+        return '<h2 class="package-group-title">' + g[1] + '</h2>' + rows.map(function (x) {
+          return x.kind === "bulk" ? bulkCardHtml(x.item) : cardHtml(x.item);
+        }).join("");
+      }).join("");
       grid.innerHTML = html || '<p class="empty">지금 진행 중인 할인 패키지가 없어요.</p>';
-      note.textContent = "일괄 구매 패키지는 이미 구매한 구성품을 제외한 가격으로 계산돼요.";
+      note.textContent = "할인 패키지는 이미 구매한 구성품을 제외한 가격으로 계산돼요.";
       return;
     }
     var list = visibleProducts(st, { cat: activeCat, query: query, genre: genre, situation: situation, sortPopular: sortPopular });
