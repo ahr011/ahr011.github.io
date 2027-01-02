@@ -112,29 +112,29 @@ button.thumb:hover{transform:translateY(-3px)}
 .pkg-item:last-child{border-bottom:0}
 .pkg-name{font-size:13.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .pkg-item .cprice{font-size:13px;color:var(--dim)}
-.slot-banner{background:#fff7df;border:1px solid #ffb02e;border-radius:12px;padding:14px 16px;line-height:1.55;color:#7a4b00;font-weight:700;text-align:center;margin:10px 0}
-html[data-theme=dark] .slot-banner{background:#1d1503;color:#ffd27a}
-.slot-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:2px dashed #ffb02e;border-radius:12px;background:linear-gradient(120deg,#fff8e6,#ffedc2,#fff8e6);background-size:200% 100%;cursor:pointer;padding:16px 18px;margin:8px 0;color:#5c3a00;animation:slotPulse 1.6s ease-in-out infinite,slotShine 2.4s linear infinite}
-html[data-theme=dark] .slot-row{background:linear-gradient(120deg,#241a05,#3a2a08,#241a05);color:#ffd27a}
-.slot-row .nm{font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}.slot-row .pr{font-weight:800;white-space:nowrap}
-@keyframes slotPulse{50%{box-shadow:0 0 16px 2px rgba(255,176,46,.55)}}
-@keyframes slotShine{0%{background-position:0% 0}100%{background-position:200% 0}}
-@media (prefers-reduced-motion:reduce){.slot-row,.slot-list-bar{animation:none}}
-.slot-free-badge{background:#ffb02e;color:#1a1200;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;white-space:nowrap}
+/* 무료 슬롯: 동작은 라이브 시스템, 디자인은 화이트 갤러리와 통일 (무채색·그라데이션·부드러운 음영) */
+.slot-banner{background:linear-gradient(150deg,var(--panel) 0%,var(--panel2) 100%);border:1px solid var(--line);border-radius:16px;box-shadow:var(--cardShadow);padding:14px 16px;line-height:1.55;color:var(--text);font-size:14px;font-weight:700;text-align:center;margin:10px 0}
+.slot-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;text-align:left;border:1px solid var(--line);border-radius:16px;background:linear-gradient(150deg,var(--panel) 0%,var(--panel2) 100%);box-shadow:var(--cardShadow);padding:14px 16px;margin:8px 0;color:var(--text);transition:border-color .35s var(--ease),box-shadow .35s var(--ease),transform .35s var(--ease)}
+button.slot-row{border-style:dashed;border-color:var(--hover);cursor:pointer}
+button.slot-row:hover{border-color:var(--text);transform:translateY(-1px)}
+button.slot-row:active{transform:scale(.99)}
+.slot-row .nm{font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}.slot-row .pr{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.slot-row .pr s{color:var(--dim);font-weight:400;margin-right:6px}
+.slot-free-badge{display:inline-block;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:2px 7px;font-size:11.5px;font-weight:700;line-height:1.3;white-space:nowrap;vertical-align:1px}
 .slot-pop{width:min(520px,100%);text-align:center;padding:28px 18px}
-.slot-pop .big{font-size:28px;font-weight:800;color:#b97900;animation:slotPop .5s ease}
-html[data-theme=dark] .slot-pop .big{color:#ffd27a}
-@keyframes slotPop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.slot-pop .big{font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
 .slot-pop .desc,.slot-pick-sheet .desc{color:var(--dim);line-height:1.6;margin:10px 0 16px}
 .slot-later,.slot-wide{width:100%;margin-top:8px}
 .slot-pick-sheet{width:min(680px,100%);padding:24px 20px 20px}
-.slot-pick-sheet h2{font-size:22px;padding-right:48px}
+.slot-pick-sheet h2{font-size:22px;padding-right:48px;letter-spacing:-.02em}
 .slot-pick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:55dvh;overflow:auto;margin-bottom:14px}
-.slot-pick{border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:var(--panel);color:var(--text);text-align:left}
-.slot-pick img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
-.slot-pick.sel{border-color:#ffb02e;box-shadow:0 0 0 2px #ffb02e}
-.slot-pick .nm{font-size:12px;display:block;margin-top:4px;line-height:1.4;overflow-wrap:anywhere}
-.slot-list-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:55;background:#241a05;border:2px dashed #ffb02e;color:#ffd27a;border-radius:999px;padding:12px 20px;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:94vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:slotPulse 1.6s ease-in-out infinite}
+.slot-pick{border:1px solid var(--line);border-radius:16px;padding:6px;cursor:pointer;background:linear-gradient(150deg,var(--panel) 0%,var(--panel2) 100%);color:var(--text);text-align:left;transition:border-color .35s var(--ease),box-shadow .35s var(--ease),transform .35s var(--ease)}
+.slot-pick:hover{border-color:var(--hover);transform:translateY(-1px)}
+.slot-pick img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block;background:var(--panel2)}
+.slot-pick.sel{border-color:var(--text);box-shadow:0 0 0 1.5px var(--text),var(--cardShadow)}
+.slot-pick .nm{font-size:12px;display:block;margin:6px 2px 2px;line-height:1.4;overflow-wrap:anywhere}
+.slot-list-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:55;background:var(--invert);color:var(--onInvert);border-radius:99px;padding:14px 22px;min-height:52px;font-size:14.5px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);max-width:94vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .25s var(--ease)}
+.slot-list-bar:active{transform:translateX(-50%) scale(.99)}
 .hint{color:var(--dim);font-size:13px;line-height:1.55;margin-top:10px}
 .panel{border-top:1px solid var(--line);padding:6px 0}
 .panel summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;cursor:pointer;font-size:15px;list-style:none}
@@ -200,7 +200,7 @@ html[data-theme=dark] .slot-pop .big{color:#ffd27a}
 .detail-add:disabled{background:var(--panel2);color:var(--dim);border-color:var(--line)}
 .desc{color:var(--dim);line-height:1.7;font-size:15px;margin-top:14px;white-space:pre-line}
 .guide-note{background:var(--panel2);border-radius:12px;padding:13px 15px;font-size:14px;line-height:1.6;margin-top:14px}
-.slot-line{color:var(--deal);font-weight:700;font-size:14px;margin-top:12px;line-height:1.55}
+.slot-line{color:var(--dim);font-weight:700;font-size:14px;margin-top:12px;line-height:1.55}
 .compat-chip{display:inline-block;border:1px solid var(--line);border-radius:16px;padding:7px 12px;font-size:13px;line-height:1.6;margin-top:12px}
 .compat-chip .nw{white-space:nowrap}
 .buy-trust{color:var(--dim);font-size:13.5px;margin-top:16px}
