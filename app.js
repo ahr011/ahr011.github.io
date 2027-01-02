@@ -1231,19 +1231,10 @@
       var tpl = document.createElement("template");
       tpl.innerHTML = html.trim();
       el = tpl.content.firstElementChild;
-      if (gridFirstRender) {
-        el.classList.add("enter");
-        /* 등장 애니메이션은 첫 렌더 1회만: 끝나면 enter를 떼어 캐시 노드가 다시 붙을 때 재생되지 않게 */
-        el.addEventListener("animationend", function onRise(e) {
-          if (e.target !== el) return;
-          el.removeEventListener("animationend", onRise);
-          el.classList.remove("enter");
-        });
-      }
+      if (gridFirstRender) el.classList.add("enter");
       cardCache[key] = el;
       return el;
     }
-    el.classList.remove("enter"); /* 캐시 노드 재사용(검색·탭 전환)·재삽입 시 rise 애니메이션 재생 방지 */
     var tpl2 = document.createElement("template");
     tpl2.innerHTML = html.trim();
     var fresh = tpl2.content.firstElementChild;
@@ -1927,8 +1918,9 @@
   function railFollow() {
     var rail = $("cartSheet"), slot = $("railSlot");
     if (!rail || !slot) return;
-    if (window.innerWidth <= 1020) { rail.classList.remove("rail-fixed"); rail.style.left = rail.style.width = rail.style.top = ""; slot.style.minHeight = ""; return; }
+    if (window.innerWidth <= 1020) { rail.classList.remove("rail-fixed"); rail.style.left = rail.style.width = rail.style.top = rail.style.maxHeight = ""; slot.style.minHeight = ""; return; }
     var r = slot.getBoundingClientRect(), top = 18;
+    rail.style.maxHeight = Math.max(320, window.innerHeight - Math.max(top, r.top) - 18) + "px";
     if (r.top < top) {
       slot.style.minHeight = rail.offsetHeight + "px";
       rail.classList.add("rail-fixed");

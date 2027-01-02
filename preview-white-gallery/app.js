@@ -1918,8 +1918,9 @@
   function railFollow() {
     var rail = $("cartSheet"), slot = $("railSlot");
     if (!rail || !slot) return;
-    if (window.innerWidth <= 1020) { rail.classList.remove("rail-fixed"); rail.style.left = rail.style.width = rail.style.top = ""; slot.style.minHeight = ""; return; }
+    if (window.innerWidth <= 1020) { rail.classList.remove("rail-fixed"); rail.style.left = rail.style.width = rail.style.top = rail.style.maxHeight = ""; slot.style.minHeight = ""; return; }
     var r = slot.getBoundingClientRect(), top = 18;
+    rail.style.maxHeight = Math.max(320, window.innerHeight - Math.max(top, r.top) - 18) + "px";
     if (r.top < top) {
       slot.style.minHeight = rail.offsetHeight + "px";
       rail.classList.add("rail-fixed");
