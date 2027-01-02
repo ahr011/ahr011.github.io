@@ -91,7 +91,7 @@ button.thumb:hover{transform:translateY(-3px)}
 .clearbtn{margin-left:auto;min-height:44px;padding:0 6px;color:var(--dim);font-size:13.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .clearbtn:hover{color:var(--text)}
 .rail-slot{position:relative;min-width:0}
-@media (min-width:1021px){.rail.rail-fixed{position:fixed;z-index:40}}
+@media (min-width:1021px){.rail.rail-fixed{position:fixed;z-index:40;max-height:calc(100dvh - 36px)}}
 .rail-body{flex:1;min-height:0;overflow:auto;padding:0 20px 16px}
 .rail-foot{flex:none;background:var(--panel);border-top:1px solid var(--line);padding:2px 20px 18px;box-shadow:0 -10px 24px rgba(20,20,18,.08)}
 .citem{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}

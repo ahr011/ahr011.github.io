@@ -745,11 +745,51 @@
     if (sub - disc < 0) { dOverlap -= (disc - sub); disc = sub; }
     var dSlot = Math.max(0, Math.min(slotInfo.amount, sub - disc));
     disc += dSlot;
-    /* 더하기 코드: 일반 코드·일괄·슬롯까지 적용한 최종 가격에서 추가 할인 (라이브 a5026a3 동시 사용) */
-    var cartCats = [];
-    cartIds(st).forEach(function (id) { var p = st.byId[id]; if (p && cartCats.indexOf(p.cat) < 0) cartCats.push(p.cat); });
-    var dStack = stackAmountFor(st, sub, disc, cartCats.length ? cartCats : null);
-    if (st.appliedStackCode && st.appliedStackCode.maxDiscountAmount) dStack = Math.min(dStack, st.appliedStackCode.maxDiscountAmount);
+    /* 더하기 코드 (라이브 a5026a3): 단위별 최종 가격에서 추가 할인.
+       무료 슬롯이 이긴 카테고리 품목·그 카테고리가 낀 일괄은 제외한다.
+       (니콘 4종 3+1 + 더하기 10% = 30,000원, 서버 계산과 동일) */
+    var dStack = 0;
+    if (stackableCode(st)) {
+      var stackUnits = [];
+      bulkDiscs.forEach(function (info) {
+        if (info.cats.some(function (cat) { return slotInfo.appliedCats.indexOf(cat) >= 0; })) return;
+        var base = info.indAmt + info.extra + (info.codeWins ? info.codeAlloc : 0);
+        var add = stackAmountFor(st, info.sub, base, info.cats);
+        if (add > 0) stackUnits.push({ info: info, price: info.sub, amount: add });
+      });
+      if (gSet) {
+        var gBase = ind.set + gSet.extra + (gSet.codeWins ? gSet.codeAlloc : 0);
+        var gAdd = stackAmountFor(st, gSet.sub, gBase, ["special", "season"]);
+        if (gAdd > 0) stackUnits.push({ info: gSet, price: gSet.sub, amount: gAdd });
+      }
+      setDiscs.forEach(function (info) {
+        var sp = st.byId[info.setId];
+        if (!sp || !codeAppliesToSet(st, sp, st.appliedStackCode)) return;
+        var base = info.extra + (info.codeWins ? info.codeAlloc : 0);
+        var add = stackAmountFor(st, info.original, base, null);
+        if (add > 0) stackUnits.push({ info: info, price: info.original, amount: add });
+      });
+      cartIds(st).forEach(function (id) {
+        var p = st.byId[id];
+        if (!p || isSet(p) || p.cat === "bundle" || !(p.price > 0)) return;
+        if (isFree(p) || slotCovered[p.id] || overlapIds.indexOf(id) >= 0) return;
+        if (coveredByGroup[p.id]) return;
+        if (!codeAppliesToCat(st, p.cat, st.appliedStackCode)) return;
+        var sale = saleState(st, p);
+        var base = codeAlloc[id] ? codeAlloc[id] : (sale ? sale.off : 0);
+        var add = stackAmountFor(st, p.price, base, [p.cat]);
+        if (add > 0) stackUnits.push({ p: p, price: p.price, base: base, amount: add });
+      });
+      stackUnits.sort(function (a, b) { return (b.price - a.price) || (b.amount - a.amount); });
+      var stackRemain = st.appliedStackCode.maxDiscountAmount ? st.appliedStackCode.maxDiscountAmount : Infinity;
+      stackUnits.forEach(function (u) {
+        var alloc = Math.min(u.amount, stackRemain);
+        if (!(alloc > 0)) return;
+        stackRemain -= alloc; dStack += alloc;
+        if (u.p) codeAlloc[u.p.id] = u.base + alloc;
+        else if (u.info) { u.info.stackAlloc = alloc; u.info.effPrice -= alloc; }
+      });
+    }
     dStack = Math.max(0, Math.min(dStack, sub - disc));
     disc += dStack;
     return { sub: sub, disc: disc, total: sub - disc, dItem: dItem, itemN: itemN, dCode: dCode, codeN: codeN,
@@ -911,7 +951,7 @@
     t.bulkDiscs.forEach(function (info) { if (info.extra > 0) out.push(info.name + " (" + info.n + "종 · " + info.scopeLabel + ") " + rateLabel(info.rate) + "% 할인: −" + won(info.extra)); });
     if (t.gSet && t.gSet.extra > 0) out.push(t.gSet.name + " " + rateLabel(t.gSet.rate) + "% 할인: −" + won(t.gSet.extra));
     t.setDiscs.forEach(function (info) { if (info.extra > 0) out.push(info.name + " " + rateLabel(info.rate) + "% 할인" + (info.ownedN ? " (이미 구매한 " + info.ownedN + "종 제외)" : "") + ": −" + won(info.extra)); });
-    if (st.appliedStackCode) out.push("기존 구매자 더하기 코드 " + st.appliedStackCode.code + " (최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인): −" + won(t.dStack || 0));
+    if (st.appliedStackCode) out.push("기존 구매자 더하기 코드 " + st.appliedStackCode.code + " (최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인)" + (t.dStack > 0 ? ": −" + won(t.dStack) : ""));
     if (t.dSlot) out.push("무료 슬롯 할인 (" + t.slotIds.length + "종 무료): −" + won(t.dSlot));
     if (t.dOverlap) out.push("중복 구성 추가 할인 (" + t.overlapIds.length + "종 패키지에 포함): −" + won(t.dOverlap));
     out.push("입금 금액: " + won(t.total));
@@ -1107,8 +1147,8 @@
   function cardHtml(p) {
     return '<article class="card" data-card="' + p.id + '">' +
       '<button type="button" class="thumb" data-detail="' + p.id + '" aria-label="' + esc(p.name) + ' 상세 보기">' +
-      '<span class="thumb-bg" style="background-image:url(' + thumbSrc(p) + ')"></span>' +
-      '<img src="' + thumbSrc(p) + '" alt="' + esc(p.name) + ' 샘플 사진" loading="lazy" decoding="async" width="400" height="300" onerror="this.style.opacity=0"></button>' +
+       '<span class="thumb-bg"></span>' +
+      '<img src="' + thumbSrc(p) + '" alt="' + esc(p.name) + ' 샘플 사진" loading="lazy" decoding="async" width="400" height="300" onload="this.previousElementSibling.style.backgroundImage=\'url(\'+this.src+\')\'" onerror="this.style.opacity=0"></button>' +
       '<div class="card-in">' +
       '<h3><button type="button" class="titlebtn" data-detail="' + p.id + '">' + nameHtml(p.name) + "</button></h3>" + badgesHtml(p, true) +
       '<p class="meta">' + esc(CAT_LABEL[p.cat] || p.cat) + "</p>" +
@@ -1129,8 +1169,8 @@
     var pkgThumb = { season: "season", special: "special", "special+season": "preset-all", canon: "canon", nikon: "nikon" }[b.scope];
     var coverSrc = pkgThumb ? "assets/package-thumbs/" + pkgThumb + ".svg" : "";
     return '<article class="card bulkcard" data-bulkcard="' + esc(b.id) + '">' +
-      '<div class="thumb static"><span class="thumb-bg" style="background-image:url(' + coverSrc + ')"></span>' +
-      (coverSrc ? '<img src="' + coverSrc + '" alt="' + esc(b.name) + ' 패키지 섬네일" loading="lazy" decoding="async" width="400" height="300">' : "") +
+       '<div class="thumb static"><span class="thumb-bg"></span>' +
+      (coverSrc ? '<img src="' + coverSrc + '" alt="' + esc(b.name) + ' 패키지 섬네일" loading="lazy" decoding="async" width="400" height="300" onload="this.previousElementSibling.style.backgroundImage=\'url(\'+this.src+\')\'">' : "") +
       "</div>" +
       '<div class="card-in"><h3>' + nameHtml(b.name) + "</h3>" +
       '<div class="badges"><span class="badge deal">' + rateLabel(b.rate) + '% 할인</span><span class="badge deal">할인 패키지</span>' +
@@ -1507,7 +1547,7 @@
     if (!st.appliedCode && !st.appliedStackCode) { el.hidden = true; el.innerHTML = ""; return; }
     if (!st.appliedCode && st.appliedStackCode) {
       el.hidden = false;
-      el.innerHTML = "<span>최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인 적용 중 · −" + won(t.dStack || 0) + '</span><button type="button" id="codeRemove" aria-label="할인코드 해제">해제</button>';
+      el.innerHTML = "<span>최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인 적용 중" + (t.dStack > 0 ? " · −" + won(t.dStack) : "") + '</span><button type="button" id="codeRemove" aria-label="할인코드 해제">해제</button>';
       $("codeRemove").addEventListener("click", clearCode);
       return;
     }
@@ -1516,7 +1556,7 @@
     else if (!t.codeMinItemsMet) msg = c.minItems + "개 이상 구매 시 " + rateLabel(c.percent) + "% 할인이 적용돼요. (지금 " + codeTargetCount(st) + "개)";
     else if (!t.codeMinOrderMet) msg = won(c.minOrderAmount) + " 이상 주문 시 " + rateLabel(c.percent) + "% 할인이 적용돼요.";
     else if (t.dCode > 0 || t.dStack > 0) msg = "할인코드 " + rateLabel(displayCodePercent(st)) + "% 할인 적용 중 · −" + won(t.dCode) +
-      (st.appliedStackCode ? " · 최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인 · −" + won(t.dStack || 0) : "");
+      (st.appliedStackCode ? " · 최종 가격 " + rateLabel(displayCodePercent(st, st.appliedStackCode)) + "% 추가 할인" + (t.dStack > 0 ? " · −" + won(t.dStack) : "") : "");
     else msg = "코드는 적용됐지만 지금 장바구니에서는 더 큰 할인이 적용돼 코드 할인은 0원이에요.";
     el.hidden = false;
     el.innerHTML = "<span>" + esc(msg) + '</span><button type="button" id="codeRemove" aria-label="할인코드 해제">해제</button>';
