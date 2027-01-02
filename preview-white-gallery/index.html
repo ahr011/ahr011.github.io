@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SUN FILM 햇빛가리개 — 필름 프리셋</title>
+<meta name="description" content="스페셜 10종, 시즌 131종, 캐논 픽쳐스타일 13종, 니콘 픽쳐컨트롤 11종." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="SUN FILM 햇빛가리개" />
+<meta property="og:title" content="SUN FILM 햇빛가리개 — 필름 프리셋" />
+<meta property="og:description" content="스페셜 10종, 시즌 131종, 캐논 픽쳐스타일 13종, 니콘 픽쳐컨트롤 11종." />
+<meta property="og:url" content="https://ahr011.github.io/" />
+<meta property="og:locale" content="ko_KR" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="SUN FILM 햇빛가리개 — 필름 프리셋" />
+<meta name="twitter:description" content="스페셜 10종, 시즌 131종, 캐논 픽쳐스타일 13종, 니콘 픽쳐컨트롤 11종." />
+<link rel="canonical" href="https://ahr011.github.io/" />
+<!-- 사장님·Muse 확인 접속 제외: ?owner=1 / ?muse=1 / 자동화 브라우저는 조회수·GA 집계에서 빠짐 (라이브와 동일) -->
+<script>
+(function () {
+  var isOwner = false;
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('owner') === '1') { try { window.localStorage.setItem('sunfilm_owner', '1'); } catch (e) {} isOwner = true; }
+    if (params.get('muse') === '1') isOwner = true;
+    if (!isOwner && window.localStorage.getItem('sunfilm_owner') === '1') isOwner = true;
+    if (!isOwner && (navigator.webdriver === true || /HeadlessChrome|Headless|Playwright|Puppeteer/i.test(navigator.userAgent || ''))) isOwner = true;
+  } catch (e) {}
+  window.__sunfilmOwner = isOwner;
+  if (isOwner) window['ga-disable-G-JBBKGK8WDY'] = true;
+})();
+</script>
+<!-- Google Analytics (GA4) -->
+
+
+<!-- Pretendard Variable dynamic subset: 쓰는 글자 조각만 내려받아 가볍게 로딩 -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="notice" id="notice" hidden></div>
+<header class="head">
+  <div class="head-main">
+    <h1>SUN FILM <span>햇빛가리개</span></h1>
+    <p class="head-sub">필름 프리셋 · 캐논 픽쳐스타일 · 니콘 픽쳐컨트롤</p>
+  </div>
+  <a class="guide-link" href="https://ahr011.github.io/guide.html" target="_blank" rel="noopener">프리셋 가이드</a>
+</header>
+
+<div class="layout">
+  <main class="main">
+    <div class="tools">
+      <label class="search">
+        <span class="sr-only">프리셋 검색</span>
+        <input id="q" type="search" placeholder="검색 — 예: 흐린날, 인물, 옛 이름" autocomplete="off">
+      </label>
+      <button type="button" id="sortPopular" class="sortbtn" aria-pressed="false">인기순</button>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="카테고리"></nav>
+    <p class="list-note" id="listNote" aria-live="polite"></p>
+    <section class="grid" id="grid" aria-label="상품 목록">
+      <p class="empty">상품을 불러오는 중…</p>
+    </section>
+    <footer class="foot">
+      <p>모든 프리셋은 가이드북 PDF와 함께 발송됩니다. 입금 확인 후 5분 내 즉시 발송됩니다.</p>
+      <a href="https://ahr011.github.io/ask/?from=store" target="_blank" rel="noopener">문의하기</a>
+    </footer>
+  </main>
+
+  <div class="scrim" id="cartScrim" aria-hidden="true"></div>
+  <div class="rail-slot" id="railSlot"><aside class="rail" id="cartSheet" aria-label="장바구니와 주문">
+    <div class="rail-head">
+      <h2>장바구니 <span id="cartCount" class="cart-count"></span></h2>
+      <button type="button" class="clearbtn" id="clearCart" hidden>전부 비우기</button>
+      <button type="button" class="x" id="cartClose" aria-label="장바구니 닫기">✕</button>
+    </div>
+    <div class="rail-body">
+      <div id="cartItems"></div>
+      <div id="slotArea"></div>
+
+      <details class="panel" id="ownedPanel">
+        <summary><span>기존 구매 내역 조회</span><span class="toggle-icon" aria-hidden="true"></span></summary>
+        <div class="formrow">
+          <label>이름<input id="ownedName" type="text" autocomplete="name" placeholder="주문 시 이름"></label>
+          <label>메일<input id="ownedEmail" type="email" autocomplete="email" placeholder="파일 받은 메일"></label>
+          <button type="button" class="subbtn" id="ownedCheck">조회</button>
+        </div>
+        <p class="fieldmsg" id="ownedMsg" role="status"></p>
+      </details>
+
+      <details class="panel" id="codePanel">
+        <summary><span>할인코드 적용</span><span class="toggle-icon" aria-hidden="true"></span></summary>
+        <div class="formrow code-row">
+          <label class="sr-only" for="codeInput">할인코드</label>
+          <input id="codeInput" type="text" placeholder="할인코드 입력" autocomplete="off" autocapitalize="characters">
+          <button type="button" class="subbtn" id="codeApply">적용</button>
+        </div>
+        <p class="fieldmsg" id="codeMsg" role="status"></p>
+      </details>
+      <div class="code-notice" id="codeNotice" hidden></div>
+
+      <div class="breakdown" id="breakdown"></div>
+      <div class="total"><span>입금 금액</span><b id="totalAmount">0원</b></div>
+
+      <form class="order-form" id="orderForm" novalidate>
+        <label>파일 받을 이메일
+          <input id="buyerEmail" type="email" autocomplete="email" placeholder="example@mail.com" required>
+        </label>
+        <label>입금자명
+          <input id="depositor" type="text" autocomplete="name" placeholder="입금하실 분 이름" required>
+        </label>
+        <label>메모 <span class="dim">(선택)</span>
+          <input id="memo" type="text" placeholder="전할 말">
+        </label>
+      </form>
+      <a class="kakao-btn" href="https://ahr011.github.io/ask/?from=store" target="_blank" rel="noopener">문의하기</a>
+      <p class="err" id="err" role="alert" hidden></p>
+      <button type="button" class="buy" id="buyNow" disabled>구매하기</button>
+    </div>
+  </aside></div>
+</div>
+
+<button type="button" class="cartbar" id="cartBar" aria-label="장바구니 열기">
+  <span>장바구니</span><b id="cartBarTotal">장바구니 비어 있음</b>
+</button>
+
+<div class="overlay" id="doneOv" role="dialog" aria-modal="true" aria-label="주문 접수 완료">
+  <div class="sheet done-sheet" id="doneSheet"></div>
+</div>
+<div class="overlay" id="detailOv" role="dialog" aria-modal="true" aria-label="상품 상세">
+  <div class="sheet" id="detailSheet"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="search-data.js"></script>
+<script src="app.js"></script>
+<!-- 방문 조회수 카운터 (라이브와 동일: ?muse=1·사장님·자동화 브라우저 제외) -->
+<script>
+(function () {
+  if (window.__sunfilmOwner) return;
+  var img = document.createElement('img');
+  img.src = 'https://visitor-badge.laobi.icu/badge?page_id=ahr011.github.io.v2';
+  img.alt = ''; img.width = 1; img.height = 1;
+  img.style.position = 'absolute'; img.style.opacity = '0'; img.style.pointerEvents = 'none';
+  document.body.appendChild(img);
+})();
+</script>
+</body>
+</html>
