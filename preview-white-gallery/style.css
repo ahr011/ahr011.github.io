@@ -115,10 +115,14 @@ button.thumb:hover{transform:translateY(-3px)}
 .slotbox{border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0;background:var(--panel2);max-height:200px;overflow:auto;overscroll-behavior:contain}
 .slot-title{font-weight:800;font-size:14.5px;margin-bottom:10px}
 .slotcells{display:flex;flex-wrap:wrap;gap:7px}
-.slotcell{min-width:58px;height:44px;padding:0 10px;border-radius:10px;border:1.5px dashed var(--hover);color:var(--dim);font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;background:var(--panel)}
-.slotcell.paid{border-style:solid}
-.slotcell.free{background:var(--invert);color:var(--onInvert);border-color:var(--invert)}
-.slotcell.empty{border-style:dashed;opacity:.75}
+.slotcell{min-width:58px;height:44px;padding:0 12px;border-radius:10px;border:1.5px dashed var(--hover);color:var(--dim);font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--panel)}
+.slotcell.free{background:var(--invert);color:var(--onInvert);border-style:solid;border-color:var(--invert);max-width:100%}
+.slotcell-name{font-weight:600;font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.slotcell.empty{border-style:dashed;color:var(--deal);border-color:currentColor}
+.slotcell.ghost{position:relative;overflow:hidden;border-style:dashed;opacity:.85}
+.slotcell.ghost::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--fill,0%);background:color-mix(in srgb,var(--deal) 20%,transparent);transition:width .45s var(--ease)}
+.slotcell.ghost span{position:relative}
+.slotpick{margin-top:5px;min-height:36px;padding:0 12px;border-radius:99px;border:1.5px dashed var(--deal);color:var(--deal);background:transparent;font-size:12.5px;font-weight:800;cursor:pointer}
 .hint{color:var(--dim);font-size:13px;line-height:1.55;margin-top:10px}
 .panel{border-top:1px solid var(--line);padding:6px 0}
 .panel summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;cursor:pointer;font-size:15px;list-style:none}

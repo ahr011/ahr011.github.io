@@ -1213,21 +1213,30 @@
       var chosen = info ? info.valid_selected_free_ids : [];
       var paid = inCat.length - chosen.length;
       var nextEarn = cfg.buy - (paid % cfg.buy || cfg.buy);
-      html += '<div class="slotbox"><p class="slot-title">' + esc(CAT_LABEL[cat]) + " " + cfg.buy + "+" + cfg.free + " 진행중</p>" +
-        '<div class="slotcells" aria-label="무료 슬롯 현황">';
-      inCat.forEach(function (p) {
-        var isChosen = chosen.indexOf(p.id) >= 0;
-        html += '<button type="button" class="slotcell' + (isChosen ? " free" : " paid") + '" data-slot="' + p.id + '"' +
-          ' aria-pressed="' + isChosen + '" aria-label="' + esc(p.name) + (isChosen ? " 무료 선택됨, 눌러서 해제" : " 눌러서 무료로 선택") + '">' +
-          (isChosen ? "무료" : "유료") + "</button>";
-      });
       var empty = Math.max(0, entitled - chosen.length);
-      for (var i = 0; i < empty; i++) html += '<span class="slotcell empty">무료 칸</span>';
+      html += '<div class="slotbox"><p class="slot-title">' + esc(CAT_LABEL[cat]) + " " + cfg.buy + "+" + cfg.free +
+        (entitled ? " · 무료 칸 " + entitled + "개" : "") + "</p>" +
+        '<div class="slotcells" aria-label="무료 칸 현황">';
+      /* 무료 칸만 보인다: 채워진 칸(선택한 상품) + 비어 있는 칸 + 차오르는 다음 칸 */
+      chosen.forEach(function (id) {
+        var p = st.byId[id]; if (!p) return;
+        html += '<button type="button" class="slotcell free" data-slot="' + p.id + '" aria-pressed="true"' +
+          ' aria-label="' + esc(p.name) + ' 무료로 받는 중, 눌러서 비우기"><span>무료 ✓</span>' +
+          '<span class="slotcell-name">' + esc(p.name) + "</span></button>";
+      });
+      for (var i = 0; i < empty; i++) html += '<span class="slotcell empty">+ 무료 칸</span>';
+      var progress = paid % cfg.buy;
+      if (progress > 0 || !entitled) {
+        var fill = Math.round(progress / cfg.buy * 100);
+        html += '<span class="slotcell ghost" style="--fill:' + fill + '%" aria-label="다음 무료 칸까지 ' + nextEarn + '종 남음">' +
+          "<span>무료 칸까지 " + nextEarn + "종</span></span>";
+      }
       html += "</div>";
       if (info && info.winner === "code") html += '<p class="hint">할인코드가 더 저렴해서 코드 할인이 적용됐어요.</p>';
       else if (info && info.winner === "bulk") html += '<p class="hint">일괄 구매 할인이 더 저렴해서 일괄 할인이 적용됐어요.</p>';
-      else if (empty > 0) html += '<p class="hint">무료 칸이 ' + empty + "개 있어요. 위에서 무료로 받을 상품을 눌러 선택하세요.</p>";
-      else if (!entitled) html += '<p class="hint">' + nextEarn + "종 더 담으면 무료 칸이 생겨요.</p>";
+      else if (empty > 0) html += '<p class="hint">빈 무료 칸이 ' + empty + "개 있어요. 장바구니에서 무료로 받을 상품의 ‘무료로 받기’를 눌러 채우세요.</p>";
+      else if (chosen.length) html += '<p class="hint">무료 칸이 다 찼어요. ' + nextEarn + "종 더 담으면 무료 칸이 또 생겨요.</p>";
+      else html += '<p class="hint">' + nextEarn + "종 더 담으면 무료 칸이 생겨요.</p>";
       html += "</div>";
     });
     return html;
@@ -1255,6 +1264,13 @@
       list.innerHTML = '<p class="empty">아직 담은 프리셋이 없어요.<br>마음에 드는 색감부터 담아 보세요.</p>';
     } else {
       var groups = cartGroups(st, t);
+      function slotPickHtml(p, isSlotFree) {
+        if (isSlotFree || !slotActive(st, p.cat) || isOwned(st, p.id)) return "";
+        var info = t.slotInfo.categories[p.cat];
+        if (!info || info.entitled_free <= info.valid_selected_free_ids.length) return "";
+        return '<button type="button" class="slotpick" data-slot="' + p.id + '" aria-label="' +
+          esc(p.name) + ' 무료 칸에 채우기">무료로 받기</button>';
+      }
       function citemHtml(id) {
         var p = st.byId[id];
         var isSlotFree = t.slotIds.indexOf(id) >= 0;
@@ -1263,7 +1279,8 @@
         var price = p.price - off;
         return '<div class="citem"><img src="' + thumbSrc(p) + '" alt="" loading="lazy" width="56" height="42" onerror="this.style.opacity=0">' +
           '<div class="cinfo"><p class="cname">' + nameHtml(p.name) + "</p>" +
-          '<p class="cmeta">' + esc(CAT_LABEL[p.cat] || p.cat) + (isSlotFree ? " · 무료 슬롯 적용" : "") + "</p></div>" +
+          '<p class="cmeta">' + esc(CAT_LABEL[p.cat] || p.cat) + (isSlotFree ? " · 무료로 받는 중" : "") + "</p>" +
+          slotPickHtml(p, isSlotFree) + "</div>" +
           '<p class="cprice">' + (off > 0 ? '<s class="was">' + won(p.price) + "</s> " : "") + "<b>" + won(price) + "</b></p>" +
           '<button type="button" class="rm" data-remove="' + id + '" aria-label="' + esc(p.name) + ' 빼기">✕</button></div>';
       }
