@@ -1183,24 +1183,78 @@
     }
     place(on.offsetLeft, on.offsetTop, on.offsetWidth, on.offsetHeight);
   }
+  /* 카드 노드 재사용: 검색·필터 때마다 innerHTML로 전체를 다시 만들면
+     썸네일이 새로 디코딩되고 등장 애니메이션이 재생돼 화면이 번쩍인다.
+     키별 노드를 캐시해 순서만 옮기고, 텍스트 영역만 필요할 때 교체한다. */
+  var cardCache = {}, gridFirstRender = true;
+  function cardNode(key, html) {
+    var el = cardCache[key];
+    if (!el) {
+      var tpl = document.createElement("template");
+      tpl.innerHTML = html.trim();
+      el = tpl.content.firstElementChild;
+      if (gridFirstRender) el.classList.add("enter");
+      cardCache[key] = el;
+      return el;
+    }
+    var tpl2 = document.createElement("template");
+    tpl2.innerHTML = html.trim();
+    var fresh = tpl2.content.firstElementChild;
+    var oldIn = el.querySelector(".card-in"), newIn = fresh.querySelector(".card-in");
+    if (oldIn && newIn && oldIn.innerHTML !== newIn.innerHTML) oldIn.replaceWith(newIn);
+    return el;
+  }
+  function syncGridNodes(grid, nodes) {
+    var keep = {};
+    nodes.forEach(function (n) { keep[n.dataset.gkey] = n; });
+    Array.prototype.slice.call(grid.children).forEach(function (ch) {
+      if (!keep[ch.dataset.gkey]) ch.remove();
+    });
+    nodes.forEach(function (n, i) {
+      if (grid.children[i] !== n) grid.insertBefore(n, grid.children[i] || null);
+    });
+  }
   function renderGrid() {
-    var grid = $("grid"), note = $("listNote");
+    var grid = $("grid"), note = $("listNote"), nodes = [];
     if (activeCat === "sets") {
       var pkgs = groupedDiscountPackages(st);
-      var html = PACKAGE_GROUPS.map(function (g) {
+      PACKAGE_GROUPS.forEach(function (g) {
         var rows = pkgs.filter(function (x) { return x.group === g[0]; });
-        if (!rows.length) return "";
-        return '<h2 class="package-group-title">' + esc(g[1]) + "</h2>" + rows.map(function (x) {
-          return x.kind === "bulk" ? bulkCardHtml(x.item) : cardHtml(x.item);
-        }).join("");
-      }).join("");
-      grid.innerHTML = html || '<p class="empty">지금 진행 중인 할인 패키지가 없어요.</p>';
+        if (!rows.length) return;
+        var h = cardCache["h:" + g[0]];
+        if (!h) {
+          h = document.createElement("h2");
+          h.className = "package-group-title"; h.textContent = g[1];
+          h.dataset.gkey = "h:" + g[0]; cardCache["h:" + g[0]] = h;
+        }
+        nodes.push(h);
+        rows.forEach(function (x) {
+          var key = x.kind === "bulk" ? "b:" + x.item.id : "p:" + x.item.id;
+          var el = cardNode(key, x.kind === "bulk" ? bulkCardHtml(x.item) : cardHtml(x.item));
+          el.dataset.gkey = key; nodes.push(el);
+        });
+      });
+      if (!nodes.length) nodes.push(cardNode("empty:sets", '<p class="empty">지금 진행 중인 할인 패키지가 없어요.</p>'));
+      nodes.forEach(function (n) { if (!n.dataset.gkey) n.dataset.gkey = "empty:sets"; });
+      syncGridNodes(grid, nodes);
       note.textContent = "할인 패키지는 이미 구매한 구성품을 제외한 가격으로 계산돼요.";
+      gridFirstRender = false;
       return;
     }
     var list = visibleProducts(st, { cat: activeCat, query: query, genre: genre, situation: situation, sortPopular: sortPopular });
-    grid.innerHTML = list.length ? list.map(cardHtml).join("") : '<p class="empty">찾는 프리셋이 없어요. 다른 단어로 검색해 보세요.</p>';
+    if (list.length) {
+      nodes = list.map(function (p) {
+        var el = cardNode("p:" + p.id, cardHtml(p));
+        el.dataset.gkey = "p:" + p.id;
+        return el;
+      });
+    } else {
+      var empty = cardNode("empty:search", '<p class="empty">찾는 프리셋이 없어요. 다른 단어로 검색해 보세요.</p>');
+      empty.dataset.gkey = "empty:search"; nodes = [empty];
+    }
+    syncGridNodes(grid, nodes);
     note.textContent = query ? '"' + query + '" 검색 결과 ' + list.length + "종" : "";
+    gridFirstRender = false;
   }
   /* N+M 무료 슬롯: 라이브 공개 페이지와 같은 시스템.
      장바구니 배너 + 무료 슬롯 행(채워진 행/빈 행/진행 행), 행을 누르면
@@ -1846,14 +1900,28 @@
       var on = $("tabs").querySelector(".tab.on");
       if (on && on.scrollIntoView) on.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); /* 모바일 6탭 자동 스크롤 */
     });
-    var searchTimer;
-    $("q").addEventListener("input", function (e) {
+    var searchTimer, composing = false;
+    function applySearch(value) {
+      var next = value.trim();
+      if (next === query) return;
+      query = next;
+      var catChanged = false;
+      if (query) { genre = "전체"; situation = ""; if (activeCat === "sets") { activeCat = "all"; catChanged = true; } }
+      var y = window.scrollY;
+      if (catChanged) renderTabs();
+      renderGrid();
+      if (window.scrollY !== y) window.scrollTo(0, y);
+    }
+    $("q").addEventListener("compositionstart", function () { composing = true; });
+    $("q").addEventListener("compositionend", function (e) {
+      composing = false;
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(function () {
-        query = e.target.value.trim();
-        if (query) { genre = "전체"; situation = ""; if (activeCat === "sets") activeCat = "all"; }
-        renderTabs(); renderGrid();
-      }, 160);
+      searchTimer = setTimeout(function () { applySearch(e.target.value); }, 120);
+    });
+    $("q").addEventListener("input", function (e) {
+      if (composing || e.isComposing) return;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { applySearch(e.target.value); }, 160);
     });
     $("sortPopular").addEventListener("click", function () {
       sortPopular = !sortPopular;
