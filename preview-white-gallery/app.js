@@ -1131,10 +1131,9 @@
     if (eff) return '<s class="was">' + won(p.price) + '</s> <b class="now">' + won(eff.price) + "</b>";
     return '<b class="now">' + won(p.price) + "</b>";
   }
-  function badgesHtml(p, essentialOnly) {
-    var b = badges(st, p);
-    if (essentialOnly) b = b.filter(function (x) { return ["owned", "slot", "new", "free"].indexOf(x.kind) >= 0 || (x.kind === "deal" && isSet(p)); });
-    if (!b.length) return essentialOnly ? '<span class="badges" aria-hidden="true"></span>' : "";
+  function badgesHtml(p, reserveEmpty) {
+    var b = badges(st, p); /* 카드도 상세와 같은 전체 배지: 순위·가이드·fix·신제품·슬롯·구매함·할인 */
+    if (!b.length) return reserveEmpty ? '<span class="badges" aria-hidden="true"></span>' : "";
     return '<span class="badges">' + b.map(function (x) { return '<span class="badge ' + x.kind + '">' + esc(x.text) + "</span>"; }).join("") + "</span>";
   }
   function addBtnHtml(p) {
