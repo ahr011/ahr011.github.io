@@ -1093,7 +1093,7 @@
       '<div class="thumb static"><span class="thumb-bg" style="background-image:url(' + (cover ? thumbSrc(cover) : "") + ')"></span>' +
       (cover ? '<img src="' + thumbSrc(cover) + '" alt="" loading="lazy" decoding="async" width="400" height="300">' : "") +
       '<span class="bulk-rate">' + rateLabel(b.rate) + "% 할인</span></div>" +
-      '<div class="in"><h3>' + esc(b.name) + "</h3>" +
+      '<div class="card-in"><h3>' + esc(b.name) + "</h3>" +
       '<div class="badges"><span class="badge deal">할인 패키지</span>' +
       (oi.ownedN ? '<span class="badge owned">구매함 ' + oi.ownedN + "종 제외</span>" : "") + "</div>" +
       '<p class="meta">' + esc(BULK_SCOPE_LABEL[b.scope]) + " " + oi.restN + "종" + (b.desc ? " · " + esc(b.desc) : "") + "</p>" +

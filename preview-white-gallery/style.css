@@ -191,6 +191,11 @@ button.thumb:hover{transform:translateY(-3px)}
  .layout{grid-template-columns:minmax(0,1fr);padding:0 16px 120px}
  .head{padding:20px 16px 4px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 13px}
+ /* 모바일 카드 정렬: 이름 1줄/2줄·배지 유무와 관계없이 배지·분류·가격·담기 줄 높이 동일 */
+ .card h3{min-height:2.6em}
+ .card .badges{height:21px;flex-wrap:nowrap;overflow:hidden}
+ .card .meta{height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .card .row{min-height:44px}
  .tabs{grid-template-columns:repeat(3,1fr)}
  .tab{font-size:13px;min-height:48px}
  .rail-slot{position:static}
