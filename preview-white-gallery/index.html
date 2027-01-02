@@ -48,7 +48,7 @@
 <!-- Pretendard Variable dynamic subset: 쓰는 글자 조각만 내려받아 가볍게 로딩 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="style.css?v=20270102-1342" />
+<link rel="stylesheet" href="style.css?v=20270102-1345" />
 </head>
 <body>
 <div class="notice" id="notice" hidden></div>
@@ -145,10 +145,32 @@
 <div class="overlay" id="detailOv" role="dialog" aria-modal="true" aria-label="상품 상세">
   <div class="sheet" id="detailSheet"></div>
 </div>
+<button type="button" class="slot-list-bar" id="slotListBar" hidden></button>
+<div class="overlay" id="slotPopOv" role="dialog" aria-modal="true" aria-label="무료 슬롯 확정">
+  <div class="sheet slot-pop"><div class="big" id="slotPopText">무료 슬롯 확정!</div>
+  <p class="desc" id="slotPopDesc">가장 저렴한 프리셋부터 0원 적용됩니다.</p>
+  <button class="buy" type="button" id="slotPopGo">프리셋 더 담기</button>
+  <button class="subbtn slot-later" type="button" id="slotPopLater">확인</button></div>
+</div>
+<div class="overlay" id="slotPickOv" role="dialog" aria-modal="true" aria-label="무료 슬롯 프리셋 담기">
+  <div class="sheet slot-pick-sheet"><button class="x" data-close-slotpick aria-label="닫기">✕</button>
+  <h2 id="slotPickTitle">프리셋 담기</h2>
+  <p class="desc" id="slotPickDesc"></p>
+  <div class="slot-pick-grid" id="slotPickGrid"></div>
+  <button class="buy" type="button" id="slotPickDone">담기</button>
+  <button class="subbtn slot-wide" type="button" id="slotPickList">목록에서 고르기</button>
+  <button class="subbtn slot-wide" type="button" id="slotPickLater">닫기</button></div>
+</div>
+<div class="overlay" id="slotEmptyOv" role="dialog" aria-modal="true" aria-label="무료 슬롯이 비어 있습니다">
+  <div class="sheet slot-pop"><div class="big" id="slotEmptyText">무료 슬롯이 비어 있어요!</div>
+  <p class="desc" id="slotEmptyDesc"></p>
+  <button class="buy" type="button" id="slotEmptyFill">무료 슬롯 채우기</button>
+  <button class="subbtn slot-later" type="button" id="slotEmptyProceed">그냥 구매하기</button></div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="search-data.js?v=20270102-1342"></script>
-<script src="app.js?v=20270102-1342"></script>
+<script src="search-data.js?v=20270102-1345"></script>
+<script src="app.js?v=20270102-1345"></script>
 <!-- 방문 조회수 카운터 (라이브와 동일: ?muse=1·사장님·자동화 브라우저 제외) -->
 <script>
 (function () {
