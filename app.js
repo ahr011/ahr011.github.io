@@ -1114,6 +1114,48 @@
   function gaEvent(name, params) {
     try { if (typeof global.gtag === "function" && !global.__sunfilmOwner && !global.__sunfilmPreview) { params.currency = "KRW"; global.gtag("event", name, params); } } catch (e) {}
   }
+  /* GA4 item builder restored from a5026a3 (view_cart 등 금액 배분용). */
+  function gaBasePrice(p) {
+    if (isSet(p)) return setPersonalOriginal(st, p);
+    return Math.max(0, Math.round(Number(p.price) || 0));
+  }
+  function gaDisplayPrice(p) {
+    if (isSet(p)) return Math.max(0, Math.round(Number(setPersonalPrice(st, p)) || 0));
+    var eff = effDiscount(st, p);
+    return Math.max(0, Math.round(Number(eff ? eff.price : p.price) || 0));
+  }
+  function gaItems(ids, targetTotal) {
+    var products = ids.map(function (id) { return st.byId[id]; }).filter(Boolean);
+    var bases = products.map(gaBasePrice);
+    var nets;
+    if (typeof targetTotal === "number" && isFinite(targetTotal) && targetTotal >= 0) {
+      var target = Math.round(targetTotal);
+      var sumBase = bases.reduce(function (sum, base) { return sum + base; }, 0);
+      if (!products.length) {
+        nets = [];
+      } else if (sumBase > 0) {
+        var raw = bases.map(function (base) { return base * target / sumBase; });
+        nets = raw.map(function (v) { return Math.floor(v); });
+        var remain = target - nets.reduce(function (sum, v) { return sum + v; }, 0);
+        var order = raw.map(function (v, i) { return i; }).sort(function (a, b) {
+          return (raw[b] - nets[b]) - (raw[a] - nets[a]);
+        });
+        for (var i = 0; i < remain && i < order.length; i++) nets[order[i]] += 1;
+      } else {
+        nets = bases.map(function (base, i) { return i === bases.length - 1 ? target : 0; });
+      }
+    } else {
+      nets = products.map(gaDisplayPrice);
+    }
+    return products.map(function (p, i) {
+      var item = { item_id: String(p.id), item_name: p.name,
+        item_category: CAT_LABEL[p.cat] || p.cat || "",
+        price: Math.max(0, nets[i]), quantity: 1 };
+      var discount = bases[i] - nets[i];
+      if (discount > 0) item.discount = discount;
+      return item;
+    });
+  }
   function toast(msg) {
     var el = $("toast"); el.textContent = msg; el.classList.add("show");
     clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove("show"); }, 2600);
@@ -1758,13 +1800,22 @@
     var el = $("codeMsg"); el.textContent = msg || ""; el.className = "fieldmsg" + (msg ? " show" : "") + (isError ? " error" : "");
     if (isError && msg) $("codePanel").open = true; /* 평소 한 줄 접힘, 오류 시 자동 펼침 (피클 조건) */
   }
-  function submitCode(raw) {
+  function submitCode(raw, opts) {
     var code = normalizeCode(raw);
     if (!code) { setCodeMsg("할인코드를 입력해 주세요.", true); return Promise.resolve(false); }
     setCodeMsg("코드 확인 중…", false);
     return decryptValidCode(st, code).then(function (res) {
       if (res.entry) {
         applyCodeEntry(res.entry);
+        /* GA4 coupon_apply: 직접 적용할 때만(주소 ?code=·저장 코드 자동 복원은 v1과 동일하게 미발화). */
+        if (!(opts && opts.auto)) {
+          gaEvent("coupon_apply", {
+            discount_percent: Math.max(0, Math.round(Number(displayCodePercent(st, res.entry)) || 0)),
+            reveal_free: res.entry.revealFree ? 1 : 0,
+            item_count: cartIds(st).length,
+            value: totals(st).total
+          });
+        }
         setCodeMsg(res.entry.revealFree && res.entry.percent === 0 ? "무료 프리셋이 공개됐어요." : "할인코드가 적용됐어요.", false);
         return true;
       }
@@ -1833,10 +1884,12 @@
     var order = buildOrder(st, form, attribution, orderRef);
     orderSending = true;
     var btn = $("buyNow"), start = Date.now();
+    var submitAttempts = 0, relayAttempts = 0, fallbackAttempts = 0, submitChannel = "unconfirmed";
     btn.disabled = true;
     var tick = setInterval(function () { btn.textContent = "접수 중 · " + Math.floor((Date.now() - start) / 1000) + "초 · 창을 닫지 마세요"; }, 500);
     btn.textContent = "접수 중 · 0초 · 창을 닫지 마세요";
     function sendRelay() {
+      submitAttempts++; relayAttempts++;
       return fetchWithTimeout(RELAY + "/api/public-orders", { method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(order.relayBody) }, 8000)
@@ -1844,18 +1897,40 @@
           if (res.ok && data && data.ok) return;
           var err = new Error("relay submit failed"); err.status = res.status;
           err.code = data && (data.code || data.error); err.data = data; throw err;
-        }); });
+        }); })
+        .then(function () { submitChannel = "relay"; });
     }
     function sendFallback() {
+      submitAttempts++; fallbackAttempts++;
       return fetchWithTimeout("https://formsubmit.co/ajax/" + encodeURIComponent(SELLER_EMAIL), { method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(order.payload) }, 20000)
         .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) {
           if (!res.ok || String(data.success) !== "true") throw new Error("submit failed");
-        }); });
+        }); })
+        .then(function () { submitChannel = "fallback"; });
     }
     function done(confirmed) {
       clearInterval(tick); orderSending = false; orderDone = true;
+      /* GA4 order_submit_timing/order_submit_error: a5026a3과 같은 파라미터. */
+      try {
+        if (typeof global.gtag === "function" && !global.__sunfilmOwner && !global.__sunfilmPreview) global.gtag("event", "order_submit_timing", {
+          duration_ms: Date.now() - start,
+          attempts: submitAttempts,
+          relay_attempts: relayAttempts,
+          fallback_attempts: fallbackAttempts,
+          channel: submitChannel,
+          result: confirmed ? "confirmed" : "unconfirmed",
+          free_order: order.freeOrder ? 1 : 0
+        });
+      } catch (e) {}
+      if (!confirmed) gaEvent("order_submit_error", {
+        attempts: submitAttempts,
+        relay_attempts: relayAttempts,
+        fallback_attempts: fallbackAttempts,
+        free_order: order.freeOrder ? 1 : 0,
+        value: order.totals.total
+      });
       if (confirmed) gaEvent("purchase", { transaction_id: orderRef, value: order.totals.total,
         items: cartIds(st).map(function (id) { return { item_id: String(id) }; }) });
       showOrderDone(order);
@@ -2087,11 +2162,34 @@
       st.cart = {}; st.slotFreeIds = []; expandedPackages = {}; slotListCat = null; slotPopShown = {}; syncCartUi(); toast("장바구니를 비웠어요");
     });
     $("doneOv").addEventListener("click", function (e) { if (e.target.id === "doneOv") resetOrder(); });
-    $("cartBar").addEventListener("click", openCart);
+    $("cartBar").addEventListener("click", function () {
+      var ids = cartIds(st);
+      if (ids.length) { var t = totals(st); gaEvent("view_cart", { value: t.total, items: gaItems(ids, t.total) }); }
+      openCart();
+    });
     $("cartClose").addEventListener("click", closeCart);
     $("cartScrim").addEventListener("click", closeCart);
     $("codeApply").addEventListener("click", function () { submitCode($("codeInput").value); });
     $("codeInput").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submitCode(this.value); } });
+    /* GA4 form_start: 주문서 첫 입력 1회 (a5026a3에서는 GA4 자동 form_start가 담당). */
+    var formStarted = false;
+    function markFormStart() {
+      if (formStarted) return;
+      formStarted = true;
+      gaEvent("form_start", {});
+    }
+    ["buyerEmail", "depositor", "memo"].forEach(function (id) {
+      var el = $(id); if (!el) return;
+      el.addEventListener("focusin", markFormStart);
+      el.addEventListener("input", markFormStart);
+    });
+    /* GA4 guide_open: 가이드 링크 클릭(페이지 번호 포함) — a5026a3과 동일. */
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href*="guide.html"]') : null;
+      if (!a) return;
+      var m = /#page=(\d+)/.exec(a.getAttribute("href") || "");
+      gaEvent("guide_open", { guide_page: m ? Number(m[1]) : 0 });
+    });
     $("ownedCheck").addEventListener("click", submitOwned);
     ["ownedName", "ownedEmail"].forEach(function (id) {
       $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submitOwned(); } });
@@ -2135,7 +2233,7 @@
         var saved = "";
         try { saved = localStorage.getItem("sunfilm_code") || ""; } catch (e) {}
         var codeToTry = links.code || saved;
-        if (codeToTry) { $("codeInput").value = normalizeCode(codeToTry); if (links.code) $("codePanel").open = true; submitCode(codeToTry); }
+        if (codeToTry) { $("codeInput").value = normalizeCode(codeToTry); if (links.code) $("codePanel").open = true; submitCode(codeToTry, { auto: true }); }
         if (links.bulk) {
           var b = resolveBulkLink(st, links.bulk);
           activeCat = "sets";
