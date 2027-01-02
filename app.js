@@ -1171,7 +1171,7 @@
       (coverSrc ? '<img src="' + coverSrc + '" alt="' + esc(b.name) + ' 패키지 섬네일" loading="lazy" decoding="async" width="400" height="300" onload="this.previousElementSibling.style.backgroundImage=\'url(\'+this.src+\')\'">' : "") +
       "</div>" +
       '<div class="card-in"><h3>' + nameHtml(b.name) + "</h3>" +
-      '<div class="badges"><span class="badge deal">' + rateLabel(b.rate) + '% 할인</span><span class="badge deal">할인 패키지</span>' +
+      '<div class="badges"><span class="badge deal">' + rateLabel(b.rate) + '% 할인</span>' +
       (oi.ownedN ? '<span class="badge owned">구매함 ' + oi.ownedN + "종 제외</span>" : "") + "</div>" +
       '<p class="meta">' + esc(BULK_SCOPE_LABEL[b.scope]) + " " + oi.restN + "종" + (b.desc ? " · " + esc(b.desc) : "") + "</p>" +
       '<div class="row"><p class="price">' + bulkPriceHtml(b) + "</p>" +
