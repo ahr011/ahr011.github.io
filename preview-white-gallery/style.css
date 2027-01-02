@@ -64,7 +64,8 @@ button.thumb:hover{transform:translateY(-3px)}
 .badges{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 0}
 .card .badges{height:21px;margin-top:5px;align-items:flex-start;flex-wrap:nowrap;overflow:hidden}
 .badge{font-size:11.5px;font-weight:700;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:2px 7px;background:transparent;line-height:1.3;white-space:nowrap}
-.badge.slot,.badge.deal{color:var(--deal);border-color:currentColor}
+.badge.deal{color:var(--deal);border-color:currentColor}
+.badge.slot{color:var(--dim);border-color:var(--line)}
 .detail-body .badges{margin:6px 0 0}
 .card h3{font-size:16px;line-height:1.3;height:42px;min-height:42px;max-height:42px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;word-break:keep-all}
 .titlebtn{display:block;width:100%;text-align:left;font-weight:700;line-height:inherit;overflow-wrap:break-word;word-break:keep-all}
@@ -115,7 +116,7 @@ button.thumb:hover{transform:translateY(-3px)}
 /* 무료 슬롯: 동작은 라이브 시스템, 디자인은 화이트 갤러리와 통일 (무채색·그라데이션·부드러운 음영) */
 .slot-banner{background:linear-gradient(150deg,var(--panel) 0%,var(--panel2) 100%);border:1px solid var(--line);border-radius:16px;box-shadow:var(--cardShadow);padding:14px 16px;line-height:1.55;color:var(--text);font-size:14px;font-weight:700;text-align:center;margin:10px 0}
 .slot-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;text-align:left;border:1px solid var(--line);border-radius:16px;background:linear-gradient(150deg,var(--panel) 0%,var(--panel2) 100%);box-shadow:var(--cardShadow);padding:14px 16px;margin:8px 0;color:var(--text);transition:border-color .35s var(--ease),box-shadow .35s var(--ease),transform .35s var(--ease)}
-button.slot-row{border-style:dashed;border-color:var(--hover);cursor:pointer}
+button.slot-row{border-style:solid;border-color:var(--line);cursor:pointer}
 button.slot-row:hover{border-color:var(--text);transform:translateY(-1px)}
 button.slot-row:active{transform:scale(.99)}
 .slot-row .nm{font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}.slot-row .pr{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
