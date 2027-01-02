@@ -65,7 +65,7 @@ button.thumb:hover{transform:translateY(-3px)}
 /* 전체 배지: 사진 위가 아니라 프리셋 이름 아래, 차분한 아웃라인. 여러 줄이어도 spacer가 분류·가격 줄을 아래 정렬 */
 .badges{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 0}
 .card .badges{min-height:21px;margin-top:4px;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;overflow:visible}
-.badge{font-size:11.5px;font-weight:700;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:2px 7px;background:transparent;line-height:1.3;white-space:nowrap}
+.badge{font-size:11.5px;font-weight:700;border:1px solid var(--hover);color:var(--text);border-radius:99px;padding:2px 7px;background:var(--panel2);line-height:1.3;white-space:nowrap}
 .badge.deal{color:var(--deal);border-color:currentColor}
 .badge.slot{color:var(--dim);border-color:var(--line)}
 .detail-body .badges{margin:6px 0 0}
