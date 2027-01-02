@@ -110,8 +110,19 @@
       p.recentRank = rr[p.id] || cr[p.id] || nr[p.id] || 0;
     });
   }
+  /* 첫구매자용 패키지 (2027-01-03): 시즌 인기 3종 + 스페셜 1종, 50,000원 -> 35,000원.
+     관리자 동기화가 shop-data에서 세트를 지워도 공개 페이지에 남도록 여기서 보충한다.
+     할인코드 미적용(codeAppliesToSet), 기존 구매분 제외는 세트 공통 규칙을 따른다. */
+  var FIRST_BUYER_SET = { id: 181, name: "첫구매자용 인기 프리셋 4종 패키지", category: "set",
+    price: 35000, originalPrice: 50000, setDiscountPercent: 30, active: true, manual: true,
+    components: [47, 33, 29, 3],
+    componentNames: ["인물 스냅-3 여친전용", "108_Chorme film / HC", "112_누구에게나추천하는프리셋", "맑은겨울"],
+    description: "처음 구매하시는 분을 위한 인기 프리셋 4종 구성입니다. 시즌 프리셋 인물 스냅-3 여친전용 · 108_Chorme film / HC · 112_누구에게나추천하는프리셋과 스페셜 프리셋 맑은겨울을 함께 드립니다. 이미 구매한 구성품은 제외한 가격으로 계산됩니다.",
+    fix: 9, fileCount: 14, genres: [] };
   function createState(data) {
-    var products = (data.products || []).map(normalizeProduct).filter(function (p) { return p.id > 0; });
+    var rawProducts = (data.products || []).slice();
+    if (!rawProducts.some(function (e) { return Number(e.id) === FIRST_BUYER_SET.id; })) rawProducts.push(FIRST_BUYER_SET);
+    var products = rawProducts.map(normalizeProduct).filter(function (p) { return p.id > 0; });
     var byId = {}; products.forEach(function (p) { byId[p.id] = p; });
     if (Array.isArray(data.salesStats)) {
       var recent = {}, last = {};
@@ -364,6 +375,7 @@
   }
   function setPersonalAmount(st, p) { return Math.max(0, setPersonalOriginal(st, p) - setPersonalPrice(st, p)); }
   function codeAppliesToSet(st, p, code) {
+    if (p && p.id === FIRST_BUYER_SET.id) return false; /* 첫구매자 패키지는 할인코드와 겹치지 않는다 */
     code = code || st.appliedCode;
     if (!code) return false;
     var scope = code.scope || ["all"];
@@ -380,7 +392,7 @@
     var n = 0;
     cartIds(st).forEach(function (id) {
       var p = st.byId[id]; if (!p || !isActive(p)) return;
-      if (isSet(p)) { if (setOriginal(p) > 0 && codeAppliesToSet(st, p, code)) n++; }
+      if (isSet(p)) { if (setOriginal(p) > 0 && (codeAppliesToSet(st, p, code) || p.id === FIRST_BUYER_SET.id)) n++; } /* 첫구매자 패키지는 코드 할인 대상은 아니지만 최소 개수에는 1개로 센다 */
       else if (p.cat !== "bundle" && p.price > 0 && codeAppliesToCat(st, p.cat, code)) n++;
     });
     return n;
@@ -466,8 +478,10 @@
     return !!s && isActive(s) && s.components.every(function (id) { return isActive(st.byId[id]); });
   }
   function newSets(st) {
-    if (st.setPackagesPaused) return [];
-    return st.products.filter(function (p) { return isSet(p) && p.id !== 171 && isActive(p); });
+    /* 세트 패키지 일시중지 중에도 첫구매자용 패키지만 할인 패키지 탭에 보인다 */
+    return st.products.filter(function (p) {
+      return isSet(p) && p.id !== 171 && isActive(p) && (!st.setPackagesPaused || p.id === FIRST_BUYER_SET.id);
+    });
   }
 
   var PACKAGE_GROUPS = [["preset", "프리셋"], ["nikon", "니콘 픽쳐컨트롤"], ["canon", "캐논 픽쳐스타일"]];
