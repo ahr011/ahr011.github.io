@@ -1093,7 +1093,7 @@
   }
   function badgesHtml(p, essentialOnly) {
     var b = badges(st, p);
-    if (essentialOnly) b = b.filter(function (x) { return ["owned", "slot", "new", "free"].indexOf(x.kind) >= 0; });
+    if (essentialOnly) b = b.filter(function (x) { return ["owned", "slot", "new", "free"].indexOf(x.kind) >= 0 || (x.kind === "deal" && isSet(p)); });
     if (!b.length) return essentialOnly ? '<span class="badges" aria-hidden="true"></span>' : "";
     return '<span class="badges">' + b.map(function (x) { return '<span class="badge ' + x.kind + '">' + esc(x.text) + "</span>"; }).join("") + "</span>";
   }
@@ -1131,9 +1131,9 @@
     return '<article class="card bulkcard" data-bulkcard="' + esc(b.id) + '">' +
       '<div class="thumb static"><span class="thumb-bg" style="background-image:url(' + coverSrc + ')"></span>' +
       (coverSrc ? '<img src="' + coverSrc + '" alt="' + esc(b.name) + ' 패키지 섬네일" loading="lazy" decoding="async" width="400" height="300">' : "") +
-      '<span class="bulk-rate">' + rateLabel(b.rate) + "% 할인</span></div>" +
+      "</div>" +
       '<div class="card-in"><h3>' + nameHtml(b.name) + "</h3>" +
-      '<div class="badges"><span class="badge deal">할인 패키지</span>' +
+      '<div class="badges"><span class="badge deal">' + rateLabel(b.rate) + '% 할인</span><span class="badge deal">할인 패키지</span>' +
       (oi.ownedN ? '<span class="badge owned">구매함 ' + oi.ownedN + "종 제외</span>" : "") + "</div>" +
       '<p class="meta">' + esc(BULK_SCOPE_LABEL[b.scope]) + " " + oi.restN + "종" + (b.desc ? " · " + esc(b.desc) : "") + "</p>" +
       '<div class="row"><p class="price">' + bulkPriceHtml(b) + "</p>" +
@@ -1187,8 +1187,12 @@
     var grid = $("grid"), note = $("listNote");
     if (activeCat === "sets") {
       var pkgs = groupedDiscountPackages(st);
-      var html = pkgs.map(function (x) {
-        return x.kind === "bulk" ? bulkCardHtml(x.item) : cardHtml(x.item);
+      var html = PACKAGE_GROUPS.map(function (g) {
+        var rows = pkgs.filter(function (x) { return x.group === g[0]; });
+        if (!rows.length) return "";
+        return '<h2 class="package-group-title">' + esc(g[1]) + "</h2>" + rows.map(function (x) {
+          return x.kind === "bulk" ? bulkCardHtml(x.item) : cardHtml(x.item);
+        }).join("");
       }).join("");
       grid.innerHTML = html || '<p class="empty">지금 진행 중인 할인 패키지가 없어요.</p>';
       note.textContent = "할인 패키지는 이미 구매한 구성품을 제외한 가격으로 계산돼요.";
