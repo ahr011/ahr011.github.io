@@ -52,7 +52,7 @@ html[data-theme=dark] .tab-glide{box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 
 .tab.on .tab-count{color:var(--text);opacity:.62}
 .list-note{color:var(--dim);font-size:13.5px;min-height:20px;padding:2px 2px 6px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 20px;padding:8px 0 40px}
-.card{background:transparent;text-align:left;display:flex;flex-direction:column}
+.card{background:transparent;text-align:left;display:flex;flex-direction:column;min-width:0}
 .card.enter{animation:rise .45s var(--ease) both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .thumb{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden;background:var(--panel2);
@@ -60,7 +60,7 @@ html[data-theme=dark] .tab-glide{box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 
 button.thumb:hover{transform:translateY(-3px)}
 .thumb-bg{position:absolute;inset:-18px;background-size:cover;background-position:center;filter:blur(18px) saturate(.85) brightness(.94);opacity:.9}
 .thumb img{position:relative;width:100%;height:100%;object-fit:contain;display:block}
-.card .card-in{padding:9px 2px 0;display:grid;grid-template-rows:auto auto minmax(0,1fr) 26px 44px;flex:1}
+.card .card-in{padding:9px 2px 0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) 26px 44px;flex:1}
 .card .card-in>h3{grid-row:1}.card .card-in>.badges{grid-row:2}.card .card-in>.meta{grid-row:4}.card .card-in>.row{grid-row:5}
 /* 전체 배지: 사진 위가 아니라 프리셋 이름 아래, 차분한 아웃라인. 여러 줄이어도 spacer가 분류·가격 줄을 아래 정렬 */
 .badges{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 0}
@@ -218,7 +218,7 @@ button.slot-row:active{transform:scale(.99)}
  .card h3{min-height:1.3em}
  .card .badges{min-height:21px;flex-wrap:wrap;overflow:visible}
  .card .meta{height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .card .row{min-height:44px}
+ .card .row{min-height:44px;gap:6px}
  .tabs{grid-template-columns:repeat(3,1fr)}
  .tab{font-size:13px;min-height:48px}
  .rail-slot{position:static}
@@ -235,7 +235,17 @@ button.slot-row:active{transform:scale(.99)}
   padding:0 20px;font-size:15.5px;font-weight:700;box-shadow:var(--shadow)}
  .overlay{padding:12px;align-items:center}
  .detail-body{padding:8px 20px 24px}
- .addbtn{width:84px}
+ .addbtn{width:76px}
+}
+/* 360px대 좁은 휴대폰: 카드 안(157.5px)에서 가격·담기 버튼이 겹치지 않게 */
+@media (max-width:380px){
+ .addbtn{width:66px}
+ .card .price{font-size:14px}
+}
+@media (max-width:340px){
+ .card .row{gap:4px}
+ .addbtn{width:56px}
+ .card .price{font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}

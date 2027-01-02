@@ -1231,10 +1231,19 @@
       var tpl = document.createElement("template");
       tpl.innerHTML = html.trim();
       el = tpl.content.firstElementChild;
-      if (gridFirstRender) el.classList.add("enter");
+      if (gridFirstRender) {
+        el.classList.add("enter");
+        /* 등장 애니메이션은 첫 렌더 1회만: 끝나면 enter를 떼어 캐시 노드가 다시 붙을 때 재생되지 않게 */
+        el.addEventListener("animationend", function onRise(e) {
+          if (e.target !== el) return;
+          el.removeEventListener("animationend", onRise);
+          el.classList.remove("enter");
+        });
+      }
       cardCache[key] = el;
       return el;
     }
+    el.classList.remove("enter"); /* 캐시 노드 재사용(검색·탭 전환)·재삽입 시 rise 애니메이션 재생 방지 */
     var tpl2 = document.createElement("template");
     tpl2.innerHTML = html.trim();
     var fresh = tpl2.content.firstElementChild;
