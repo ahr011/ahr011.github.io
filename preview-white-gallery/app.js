@@ -470,7 +470,7 @@
     return st.products.filter(function (p) { return isSet(p) && p.id !== 171 && isActive(p); });
   }
 
-  var PACKAGE_GROUPS = [["preset", "프리셋"], ["canon", "캐논 픽쳐스타일"], ["nikon", "니콘 픽쳐컨트롤"]];
+  var PACKAGE_GROUPS = [["preset", "프리셋"], ["nikon", "니콘 픽쳐컨트롤"], ["canon", "캐논 픽쳐스타일"]];
   function packageGroupKey(cats) {
     var c = (cats || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
     if (c.length && c.every(function (x) { return x === "canon"; })) return "canon";
@@ -488,7 +488,7 @@
       var cats = (p.components || []).map(function (id) { return st.byId[id] && st.byId[id].cat; });
       items.push({ kind: "set", item: p, group: packageGroupKey(cats), rate: p.setRate || 0, name: p.name });
     });
-    var order = { preset: 0, canon: 1, nikon: 2 };
+    var order = { preset: 0, nikon: 1, canon: 2 };
     return items.sort(function (a, b) {
       return order[a.group] - order[b.group] || b.rate - a.rate || String(a.name).localeCompare(String(b.name), "ko");
     });
@@ -1126,10 +1126,11 @@
     var disc = groupPersonalDiscount(subFull, Math.round(subFull * b.rate / 100), oi.ownedSub, oi.restSub);
     var price = oi.restSub - disc;
     var inCart = packageComplete(st, ids);
-    var cover = st.byId[oi.restIds[0] || ids[0]];
+    var pkgThumb = { season: "season", special: "special", "special+season": "preset-all", canon: "canon", nikon: "nikon" }[b.scope];
+    var coverSrc = pkgThumb ? "assets/package-thumbs/" + pkgThumb + ".svg" : "";
     return '<article class="card bulkcard" data-bulkcard="' + esc(b.id) + '">' +
-      '<div class="thumb static"><span class="thumb-bg" style="background-image:url(' + (cover ? thumbSrc(cover) : "") + ')"></span>' +
-      (cover ? '<img src="' + thumbSrc(cover) + '" alt="" loading="lazy" decoding="async" width="400" height="300">' : "") +
+      '<div class="thumb static"><span class="thumb-bg" style="background-image:url(' + coverSrc + ')"></span>' +
+      (coverSrc ? '<img src="' + coverSrc + '" alt="' + esc(b.name) + ' 패키지 섬네일" loading="lazy" decoding="async" width="400" height="300">' : "") +
       '<span class="bulk-rate">' + rateLabel(b.rate) + "% 할인</span></div>" +
       '<div class="card-in"><h3>' + nameHtml(b.name) + "</h3>" +
       '<div class="badges"><span class="badge deal">할인 패키지</span>' +
@@ -1186,12 +1187,8 @@
     var grid = $("grid"), note = $("listNote");
     if (activeCat === "sets") {
       var pkgs = groupedDiscountPackages(st);
-      var html = PACKAGE_GROUPS.map(function (g) {
-        var rows = pkgs.filter(function (x) { return x.group === g[0]; });
-        if (!rows.length) return "";
-        return '<h2 class="package-group-title">' + g[1] + '</h2>' + rows.map(function (x) {
-          return x.kind === "bulk" ? bulkCardHtml(x.item) : cardHtml(x.item);
-        }).join("");
+      var html = pkgs.map(function (x) {
+        return x.kind === "bulk" ? bulkCardHtml(x.item) : cardHtml(x.item);
       }).join("");
       grid.innerHTML = html || '<p class="empty">지금 진행 중인 할인 패키지가 없어요.</p>';
       note.textContent = "할인 패키지는 이미 구매한 구성품을 제외한 가격으로 계산돼요.";
