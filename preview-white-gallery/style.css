@@ -60,15 +60,16 @@ html[data-theme=dark] .tab-glide{box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 
 button.thumb:hover{transform:translateY(-3px)}
 .thumb-bg{position:absolute;inset:-18px;background-size:cover;background-position:center;filter:blur(18px) saturate(.85) brightness(.94);opacity:.9}
 .thumb img{position:relative;width:100%;height:100%;object-fit:contain;display:block}
-.card .card-in{padding:9px 2px 0;display:grid;grid-template-rows:42px 26px 26px 44px;flex:1}
+.card .card-in{padding:9px 2px 0;display:grid;grid-template-rows:auto 25px minmax(0,1fr) 26px 44px;flex:1}
+.card .card-in>h3{grid-row:1}.card .card-in>.badges{grid-row:2}.card .card-in>.meta{grid-row:4}.card .card-in>.row{grid-row:5}
 /* 필수 배지: 사진 위가 아니라 프리셋 이름 아래, 차분한 최소 스타일 */
 .badges{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 0}
-.card .badges{height:21px;margin-top:5px;align-items:flex-start;flex-wrap:nowrap;overflow:hidden}
+.card .badges{height:21px;margin-top:4px;align-items:flex-start;flex-wrap:nowrap;overflow:hidden}
 .badge{font-size:11.5px;font-weight:700;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:2px 7px;background:transparent;line-height:1.3;white-space:nowrap}
 .badge.deal{color:var(--deal);border-color:currentColor}
 .badge.slot{color:var(--dim);border-color:var(--line)}
 .detail-body .badges{margin:6px 0 0}
-.card h3{font-size:16px;line-height:1.3;height:42px;min-height:42px;max-height:42px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;word-break:keep-all}
+.card h3{font-size:16px;line-height:1.3;min-height:21px;max-height:42px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;word-break:keep-all}
 .titlebtn{display:block;width:100%;text-align:left;font-weight:700;line-height:inherit;overflow-wrap:break-word;word-break:keep-all}
 .meta{color:var(--dim);font-size:13px;line-height:1.35;margin:3px 0 8px}
 .card .meta{margin:0;padding-top:3px;height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -214,7 +215,7 @@ button.slot-row:active{transform:scale(.99)}
  .head{padding:20px 16px 4px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 13px}
  /* 모바일 카드 정렬: 이름 1줄/2줄·배지 유무와 관계없이 배지·분류·가격·담기 줄 높이 동일 */
- .card h3{min-height:2.6em}
+ .card h3{min-height:1.3em}
  .card .badges{height:21px;flex-wrap:nowrap;overflow:hidden}
  .card .meta{height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .card .row{min-height:44px}
